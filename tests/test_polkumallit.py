@@ -50,6 +50,23 @@ def test_ei_osu(polku: str, malli: str) -> None:
     assert not vastaa(polku, malli)
 
 
+@pytest.mark.parametrize(
+    ("polku", "malli", "osuu"),
+    [
+        ("salaisuudet/avain\n.pem", "salaisuudet/**", True),
+        (".github/workflows/ajo\n/tiedosto.yml", ".github/**", True),
+        ("kansio\nnimi/avain.pem", "*.pem", True),
+        ("a\nb/CLAUDE.md", "**/CLAUDE.md", True),
+        ("docs/ohje.md\n", "*.md", False),
+        ("docs/ohje.md\n", "docs/*.md", False),
+        ("README.md\n", "README.md", False),
+    ],
+)
+def test_rivinvaihto_polussa_on_tavallinen_merkki(polku: str, malli: str, osuu: bool) -> None:
+    """Deny-malli kattaa polun, jossa on rivinvaihto, eikä loppuun lisätty rivinvaihto tee polusta sallittua."""
+    assert vastaa(polku, malli) is osuu
+
+
 def test_tyhja_malli_kaatuu() -> None:
     with pytest.raises(ValueError):
         vastaa("x", "  ")

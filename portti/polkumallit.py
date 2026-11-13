@@ -6,6 +6,8 @@ Mallin säännöt:
 - `/**` lopussa vastaa kaikkea hakemiston alla.
 - Malli ilman kauttaviivaa vastaa tiedostonimeä millä tahansa syvyydellä.
 - Malli, jossa on kauttaviiva, ankkuroidaan repon juureen.
+- Polku verrataan kokonaan ja merkki kerrallaan: rivinvaihto polussa on merkki muiden joukossa, joten
+  `**` kattaa myös polun, jonka nimessä on rivinvaihto.
 """
 
 from __future__ import annotations
@@ -65,12 +67,12 @@ def malli_regexiksi(malli: str) -> re.Pattern[str]:
     kaannos = _kaanna_osa(runko)
     if not ankkuroitu and not sisaltaa_kauttaviivan:
         kaannos = "(?:.*/)?" + kaannos
-    return re.compile("^" + kaannos + "$")
+    return re.compile(kaannos, re.DOTALL)
 
 
 def vastaa(polku: str, malli: str) -> bool:
     """Vastaako polku yhtä mallia."""
-    return malli_regexiksi(malli).match(polku) is not None
+    return malli_regexiksi(malli).fullmatch(polku) is not None
 
 
 def ensimmainen_osuma(polku: str, mallit: tuple[str, ...] | list[str]) -> str | None:

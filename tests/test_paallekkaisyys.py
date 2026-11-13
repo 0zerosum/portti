@@ -60,6 +60,11 @@ def test_pehmea_polku_allow_listalla_kaatuu_ja_nimeaa_korjauksen(tmp_path: Path)
     assert "ei_laskennassa" not in viesti
 
 
+def test_mallin_loppurivinvaihto_ei_piilota_leikkausta() -> None:
+    """YAML-lohkoskalaari tuo malliin loppurivinvaihdon; malli käännetään ilman sitä, joten leikkaus pätee."""
+    assert sisaltyy("salainen.md\n", "*.md") and leikkaavat("*.md", " docs/salainen.md\n")
+
+
 def test_laajenna_paitsi_korjaa(tmp_path: Path) -> None:
     repo = kirjoita(tmp_path / "policy.yml",
                     "deny:\n  pehmea:\n    testidata:\n      polut: ['fixtures/henkilot.json']\n"
