@@ -94,14 +94,18 @@ Perustelu: kommentti säilyy PR:n mukana ja on sama jokaisella lukukerralla; art
 versiot, tilan, policyn lähteen, deny-kategoriat, portaat ja puute-lipun. PR:llä voi olla shadow- ja
 enforce-kommentti rinnakkain, kun repo vaihtoi tilaa PR:n ollessa auki: raportti valitsee PR:n headiin
 täsmäävän kommentin, muuten viimeisimmän. Ennen 0.3.0 kirjoitetut kommentit eivät sisällä kategorioita
-("ei tiedossa") eivätkä portaita; portaat johdetaan verdictistä ja tieristä.
+("ei tiedossa") eivätkä portaita; portaat johdetaan verdictistä ja tieristä. Konedata luetaan vain
+portin kommentoijan (`github-actions[bot]`, vaihdettavissa) kommenteista, ja väärän muotoinen konedata
+ohitetaan: portin tunnisteen voi kirjoittaa kuka tahansa PR:ää kommentoiva.
 
 ## Policyn lähde
 
 Policy ja tapaukset luetaan oletuksena base-shasta kaikissa tiloissa (`policy_lahde: base`);
 head vain eksplisiittisesti, auto tilan mukaan. Jos basessa ei ole policyä, luetaan pelkkä
 oletuspolicy ja evidence sekä kommentti kertovat sen ("oletus"); headia ei lueta koskaan ilman
-eksplisiittistä valintaa, koska oletus ei ole PR:n käsissä mutta head on. Enforce-tilassa actionin
+eksplisiittistä valintaa, koska oletus ei ole PR:n käsissä mutta head on. "Ei policyä" tarkoittaa
+vain, että base löytyy eikä polussa ole tiedostoa (revisio varmistetaan ennen lukua): tuntematon base tai
+polku, joka ei ole suhteellinen polku repon sisällä, kaataa luvun eikä vaihdu oletukseen. Enforce-tilassa actionin
 viimeinen askel (`esto`) palauttaa 1, kun verdict on
 PUUTE, KOVA tai LIIAN-ISO; kommentti ja artefakti on jo kirjoitettu. Shadow ei kaada koskaan.
 Punainen check on neuvoa-antava: moottori ei oleta pakollisia checkejä eikä branch

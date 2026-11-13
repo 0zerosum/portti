@@ -57,8 +57,8 @@ Ohjaus ja kortti-ajo lisäävät kaksi työnkulkua ja sääntölohkon; ne on kuv
    ```
 
 2. `.portti/tapaukset.yml` — repon omat regressiotapaukset.
-   `portti tarkista-tapaukset .portti/tapaukset.yml` kaatuu poikkeamasta. Action ajaa
-   tiedoston itse, jos se on olemassa (syöte `tapaukset_polku`).
+   `portti tarkista-tapaukset .portti/tapaukset.yml` kaatuu poikkeamasta, myös tapauksesta, jonka
+   commitia ei löydy. Action ajaa tiedoston itse, jos se on policyn lähteessä (syöte `tapaukset_polku`).
 
    ```yaml
    tapaukset:
@@ -105,6 +105,7 @@ Ohjaus ja kortti-ajo lisäävät kaksi työnkulkua ja sääntölohkon; ne on kuv
 | `tila` | `shadow` | `shadow` vain kommentoi; `enforce` kaataa ajon estävästä verdictistä (PUUTE, KOVA, LIIAN-ISO) |
 | `policy_lahde` | `base` | `base` (base-haaran policy ja tapaukset), `head` (PR:n oma, vain eksplisiittisesti) tai `auto` (shadow → head, enforce → base) |
 | `github_token` | – | PR:n tilan luku ja kommentin kirjoitus |
+| `kommentoija` | `github-actions[bot]` | tunnus, jonka nimissä `github_token` kommentoi; portti päivittää vain sen kommenttia. Vaihda vain, jos token ei ole työnkulun oma `GITHUB_TOKEN` |
 | `python_versio` | `3.11` | moottorin tulkki |
 
 Shadow-tilassa action ei hyväksy, ei pyydä muutoksia eikä palauta verdictistä
@@ -124,7 +125,9 @@ kehitys-PR:ille. Jos basessa ei ole policyä, luetaan pelkkä oletuspolicy ja ko
 kertoo sen (`Policy: oletus (basessa … ei policy.yml-tiedostoa)`); PR:n omaa policyä ei lueta
 ilman `policy_lahde: head`. Oletus tulee pinnatun moottorin mukana, joten se ei ole
 kevennysreitti. Sama koskee regressiotapauksia: basesta puuttuva tapaustiedosto ohittaa
-askeleen. Enforce- ja shadow-ajo kirjoittavat kumpikin oman kommenttinsa.
+askeleen, ja basen tapaukset ajetaan, vaikka PR poistaisi tiedoston. Jos basea ei voi lukea tai
+polku ei ole suhteellinen polku repon sisällä, ajo kaatuu virheeseen eikä vaihdu oletuspolicyyn.
+Enforce- ja shadow-ajo kirjoittavat kumpikin oman kommenttinsa.
 
 Enforce-tilassa estävä verdict tekee checkistä punaisen. Check on neuvoa-antava:
 Free-tason yksityisrepossa ei ole pakollisia checkejä eikä branch protectionia, joten
@@ -160,12 +163,12 @@ laskennasta pois, mutta deny osuu siihen silti, eikä T0 synny ilman allow-osuma
 
 ## Muut komennot
 
-- `portti shadow-raportti --repo <omistaja/repo> [--repo <toinen>] --alkaen <VVVV-KK-PP> [--json]`
-  vertaa portin verdictit suljettujen PR:ien lopputuloksiin. Ryhmittelee base-haaran mukaan
-  (main erikseen, feat/* ja feature/* yhdessä, muut omanaan), pudottaa draftit ja tulostaa per
-  ryhmä: "KOVA/PEHMEÄ mutta mergetty muuttamatta", "VAPAA mutta hylätty", väärät osumat
-  deny-kategorioittain, jakauma tiereittäin ja portaittain. Lukee kommentin konedatan (säilyy
-  PR:n mukana; artefakti vanhenee). Ei tallenna mitään.
+- `portti shadow-raportti --repo <omistaja/repo> [--repo <toinen>] --alkaen <VVVV-KK-PP> [--json]
+  [--kommentoija <tunnus>]` vertaa portin verdictit suljettujen PR:ien lopputuloksiin. Ryhmittelee
+  base-haaran mukaan (main erikseen, feat/* ja feature/* yhdessä, muut omanaan), pudottaa draftit ja
+  tulostaa per ryhmä: "KOVA/PEHMEÄ mutta mergetty muuttamatta", "VAPAA mutta hylätty", väärät osumat
+  deny-kategorioittain, jakauma tiereittäin ja portaittain. Lukee konedatan vain kommentoijan (oletus
+  `github-actions[bot]`) kommenteista ja ohittaa väärän muotoisen konedatan. Ei tallenna mitään.
 - `portti kommentti --evidence <json> --repo <omistaja/repo> --pr <n> [--kommentoija <tunnus>]` kirjoittaa
   tai päivittää portin kommentin. Vain kommentoijan (oletus `github-actions[bot]`) kirjoittamaa kommenttia
   päivitetään: muun kirjoittajan kommentti, jossa on portin tunniste, ohitetaan.

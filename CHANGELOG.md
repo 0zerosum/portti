@@ -85,6 +85,18 @@
     satunnainen, eikä testikomennossa saa olla jokerimerkkiä `*`.
   - Ajon yhteenveto: mallitarkistus kaatuu, kun käytettyjä malleja ei voida todentaa, ja hyväksyy tunnisteen vain
     sellaisenaan tai päätteillä `-VVVVKKPP` ja `[1m]`.
+- Version 0.3.0 katselmoinnin korjaukset:
+  - Polkumallit: polku verrataan kokonaan, ja rivinvaihto polussa on tavallinen merkki. Aiemmin `**` ei kattanut
+    polkua, jonka nimessä oli rivinvaihto, ja polun loppuun lisätty rivinvaihto kelpasi mallin loppuun.
+  - Policyn ja tapausten luku basesta: vain basesta puuttuva tiedosto antaa oletuspolicyn tai ohittaa tapaukset.
+    Tuntematon base tai polku, joka ei ole suhteellinen polku repon sisällä, kaataa ajon virheeseen.
+  - Regressiotapaukset: tapaus, jonka commitia ei löydy, raportoidaan eroavana ja muut tapaukset ajetaan.
+    Actionin tapausaskel ajetaan aina (`tarkista-tapaukset --valinnainen`), joten basen tapaukset ajetaan, vaikka
+    PR poistaisi tapaustiedoston.
+  - Shadow-raportti lukee konedatan vain kommentoijan kommenteista (`--kommentoija`, oletus
+    `github-actions[bot]`) ja ohittaa konedatan, jonka kentät ovat väärää tyyppiä.
+  - Action: uusi syöte `kommentoija` repoille, joissa `github_token` ei ole työnkulun oma `GITHUB_TOKEN`.
+- Moottorin oma workflow ajaa portin shadow-tilassa: verdict on kommentti katselmoijalle, ei punainen check.
 
 ## 0.3.0
 
