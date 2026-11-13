@@ -79,6 +79,14 @@ def test_action_ajaa_tapaukset_aina() -> None:
     assert paikat == sorted(paikat), "kommentti ennen tapauksia, esto viimeisenä"
 
 
+def test_action_antaa_kommentoijan_kommenttiaskeleelle() -> None:
+    action, askeleet = actionin_askeleet()
+    kommentti = askel(askeleet, "Kirjoita tai päivitä portin kommentti")
+    assert kommentti["env"]["KOMMENTOIJA"] == "${{ inputs.kommentoija }}"
+    assert '--kommentoija "$KOMMENTOIJA"' in kommentti["run"]
+    assert action["inputs"]["kommentoija"]["default"] == "github-actions[bot]"
+
+
 def test_ohjaus_on_workflow_call_eika_hae_prn_koodia() -> None:
     data = lue(TYONKULUT / "ohjaus.yml")
     assert set(data["on"]["workflow_call"]["inputs"]) >= {"testit_tyonkulku", "portti_tyonkulku", "kortti_ajo_tyonkulku"}

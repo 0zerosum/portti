@@ -74,6 +74,8 @@ def _lisaa_shadow(alikomennot: argparse._SubParsersAction) -> None:  # type: ign
     komento.add_argument("--repo", action="append", required=True, help="omistaja/repo; toistettavissa")
     komento.add_argument("--alkaen", required=True, help="päivämäärä VVVV-KK-PP")
     komento.add_argument("--json", action="store_true", help="tuloste JSONina markdownin sijaan")
+    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA,
+                         help="tunnus, jonka kommenteista portin konedata luetaan")
 
 
 def rakenna_jasennin() -> argparse.ArgumentParser:

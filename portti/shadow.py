@@ -4,7 +4,9 @@ Evidence luetaan kommentin konedatasta: se säilyy PR:n mukana ja on sama jokais
 toisin kuin artefakti, joka vanhenee. PR:llä voi olla shadow- ja enforce-kommentti rinnakkain
 (repo vaihtoi tilaa PR:n ollessa auki): PR:n headiin täsmäävä kommentti menee edelle, muuten
 viimeisin. Vanhemmat kommentit (ennen 0.3.0) eivät sisällä kategorioita (raportissa "ei tiedossa");
-portaat johdetaan verdictistä ja tieristä. Ei tallenna mitään.
+portaat johdetaan verdictistä ja tieristä. Konedata luetaan vain portin kommentoijan kommenteista, ja
+kommentti, jonka konedatan kentät ovat väärää tyyppiä, ohitetaan: kuka tahansa PR:ää kommentoiva voi
+kirjoittaa portin tunnisteen omaan kommenttiinsa. Ei tallenna mitään.
 """
 
 from __future__ import annotations
@@ -14,8 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from portti.github_api import GitHubApi
-from portti.kommentti import lue_konedata
-from portti.verdict import KOVA, PEHMEA, PORTAAT, VAPAA, hyvaksyttavissa_portaalla
+from portti.kommentti import TYONKULUN_KOMMENTOIJA, kommentin_kirjoittaja, lue_konedata
+from portti.verdict import KOVA, PEHMEA, PORTAAT, VAPAA, VERDICTIT, hyvaksyttavissa_portaalla
 
 MERGETTY_MUUTTAMATTA = "mergetty muuttamatta"
 MERGETTY_MUUTOSTEN_JALKEEN = "mergetty muutosten jälkeen"
@@ -94,11 +96,33 @@ def ryhma_haaralle(base_haara: str) -> str:
     return base_haara
 
 
-def _portin_konedata(kommentit: list[dict[str, Any]], head_sha: str | None) -> dict[str, Any] | None:
+def _on_merkkijono_tai_puuttuu(arvo: Any) -> bool:
+    return arvo is None or isinstance(arvo, str)
+
+
+def _on_kelvollinen(konedata: dict[str, Any]) -> bool:
+    """Ovatko raportin lukemat kentät sitä tyyppiä, jota portti kirjoittaa."""
+    kategoriat, portaat = konedata.get("deny_kategoriat", []), konedata.get("portaat", [])
+    return (
+        isinstance(konedata.get("verdict"), str) and konedata["verdict"] in VERDICTIT
+        and _on_merkkijono_tai_puuttuu(konedata.get("tier"))
+        and _on_merkkijono_tai_puuttuu(konedata.get("head_sha"))
+        and isinstance(kategoriat, list) and all(isinstance(kategoria, str) for kategoria in kategoriat)
+        and isinstance(portaat, list) and all(porras in PORTAAT for porras in portaat)
+    )
+
+
+def _portin_konedata(
+    kommentit: list[dict[str, Any]], head_sha: str | None, kommentoija: str
+) -> dict[str, Any] | None:
     """PR:n headiin täsmäävä portin kommentti; muuten viimeisin. Kommentit tulevat luontijärjestyksessä."""
     loydetyt: list[dict[str, Any]] = [
-        konedata for konedata in (lue_konedata(str(kommentti.get("body", ""))) for kommentti in kommentit)
-        if konedata is not None
+        konedata
+        for konedata in (
+            lue_konedata(str(kommentti.get("body", "")))
+            for kommentti in kommentit if kommentin_kirjoittaja(kommentti) == kommentoija
+        )
+        if konedata is not None and _on_kelvollinen(konedata)
     ]
     for konedata in reversed(loydetyt):
         if konedata.get("head_sha") == head_sha:
@@ -110,7 +134,7 @@ def _portaat(konedata: dict[str, Any]) -> tuple[str, ...]:
     """Konedatan portaat; ennen 0.3.0 kirjoitetuista johdetaan verdictistä ja tieristä."""
     if "portaat" in konedata:
         return tuple(konedata["portaat"])
-    return tuple(hyvaksyttavissa_portaalla(str(konedata.get("verdict")), str(konedata.get("tier"))))
+    return tuple(hyvaksyttavissa_portaalla(str(konedata["verdict"]), str(konedata.get("tier"))))
 
 
 def _lopputulos(pr: dict[str, Any], konedata: dict[str, Any] | None) -> str:
@@ -136,7 +160,9 @@ def _rivi(repo: str, pr: dict[str, Any], konedata: dict[str, Any] | None) -> Sha
     )
 
 
-def kokoa_shadow_raportti(api: GitHubApi, repot: list[str], alkaen: str) -> ShadowRaportti:
+def kokoa_shadow_raportti(
+    api: GitHubApi, repot: list[str], alkaen: str, kommentoija: str = TYONKULUN_KOMMENTOIJA
+) -> ShadowRaportti:
     ryhmat: dict[str, ShadowRyhma] = {}
     draftit = 0
     for repo in repot:
@@ -144,7 +170,8 @@ def kokoa_shadow_raportti(api: GitHubApi, repot: list[str], alkaen: str) -> Shad
             if pr.get("isDraft"):
                 draftit += 1
                 continue
-            konedata = _portin_konedata(api.hae_kommentit(repo, int(pr["number"])), pr.get("headRefOid"))
+            kommentit = api.hae_kommentit(repo, int(pr["number"]))
+            konedata = _portin_konedata(kommentit, pr.get("headRefOid"), kommentoija)
             rivi = _rivi(repo, pr, konedata)
             ryhmat.setdefault(ryhma_haaralle(rivi.base_haara), ShadowRyhma(ryhma_haaralle(rivi.base_haara))).rivit.append(rivi)
     jarjestetyt = dict(sorted(ryhmat.items(), key=lambda pari: (pari[0] != RYHMA_MAIN, pari[0] != RYHMA_FEAT, pari[0])))

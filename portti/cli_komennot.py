@@ -127,7 +127,7 @@ def komento_tapaukset(argumentit: argparse.Namespace) -> int:
 
 
 def komento_shadow(argumentit: argparse.Namespace, api: GitHubApi) -> int:
-    raportti = kokoa_shadow_raportti(api, argumentit.repo, argumentit.alkaen)
+    raportti = kokoa_shadow_raportti(api, argumentit.repo, argumentit.alkaen, argumentit.kommentoija)
     if argumentit.json:
         print(shadow_raportti_jsoniksi(raportti), end="")
     else:
