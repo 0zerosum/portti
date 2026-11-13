@@ -1,6 +1,9 @@
 """Diffin luku synteettisestä repostaa: lisäys, muutos, poisto, uudelleennimeäminen, binaari."""
 
+import subprocess
 from pathlib import Path
+
+import pytest
 
 from portti.git_diff import lue_diff, nayta_tiedosto, ratkaise_sha
 from tests.apu_git import perusrepo, rivit
@@ -49,4 +52,19 @@ def test_nayta_tiedosto_ja_ratkaise_sha(tmp_path: Path) -> None:
     repo, base = perusrepo(tmp_path)
     assert nayta_tiedosto(repo.juuri, base, "README.md") == "# Keksitty projekti\n"
     assert nayta_tiedosto(repo.juuri, base, "ei/ole.py") is None
+    assert nayta_tiedosto(repo.juuri, base, "./README.md") == "# Keksitty projekti\n"
+    assert nayta_tiedosto(repo.juuri, base, "palvelin") is None, "kansio ei ole tiedosto"
+    assert nayta_tiedosto(repo.juuri, base, "/keksitty/polku/repon/ulkopuolella.yml") is None
+    with pytest.raises(subprocess.CalledProcessError):
+        nayta_tiedosto(repo.juuri, "f" * 40, "README.md")
     assert ratkaise_sha(repo.juuri, "main") == base
+
+
+def test_nayta_tiedosto_lukee_erikoiset_nimet(tmp_path: Path) -> None:
+    """Kaksoispiste nimen alussa ja rivinvaihto nimessä eivät tee tiedostosta puuttuvaa."""
+    repo, _ = perusrepo(tmp_path)
+    for nimi in (":policy.yml", "tests/:test_alku.py", "nimi\nrivilla.md", "väli lyönti/ääkkönen.md"):
+        repo.kirjoita(nimi, "sisalto\n")
+    head = repo.commit()
+    for nimi in (":policy.yml", "tests/:test_alku.py", "nimi\nrivilla.md", "väli lyönti/ääkkönen.md"):
+        assert nayta_tiedosto(repo.juuri, head, nimi) == "sisalto\n", nimi

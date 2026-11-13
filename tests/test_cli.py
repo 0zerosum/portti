@@ -20,7 +20,7 @@ def test_arvioi_kirjoittaa_evidencen(tmp_path: Path, capsys: pytest.CaptureFixtu
     evidence_polku = tmp_path / "evidence.json"
     koodi = main([
         "arvioi", "--base", "main", "--head", head, "--repo-polku", str(repo.juuri),
-        "--policy", str(tmp_path / "ei-ole.yml"), "--repo", "omistaja/keksitty", "--pr", "3",
+        "--policy", "ei-ole.yml", "--repo", "omistaja/keksitty", "--pr", "3",
         "--tekija", "keksitty-tunnus", "--evidence", str(evidence_polku),
     ])
     assert koodi == 0
@@ -34,7 +34,7 @@ def test_arvioi_draft_on_puute_ja_tulostaa_jsonin(tmp_path: Path, capsys: pytest
     repo, base = perusrepo(tmp_path / "repo")
     head = repo.commit("tyhja")
     koodi = main(["arvioi", "--base", base, "--head", head, "--repo-polku", str(repo.juuri),
-                  "--policy", str(tmp_path / "ei-ole.yml"), "--draft"])
+                  "--policy", "ei-ole.yml", "--draft"])
     tuloste = capsys.readouterr()
     assert koodi == 0
     assert json.loads(tuloste.out)["verdict"] == "PUUTE"
@@ -61,7 +61,7 @@ def _evidence_tiedosto(tmp_path: Path, nimi: str, tila: str, kova: bool) -> Path
     head = repo.commit()
     polku = tmp_path / f"{nimi}.json"
     main(["arvioi", "--base", base, "--head", head, "--repo-polku", str(repo.juuri), "--policy-lahde", "head",
-          "--policy", str(tmp_path / "ei-ole.yml"), "--tila", tila, "--evidence", str(polku)])
+          "--policy", "ei-ole.yml", "--tila", tila, "--evidence", str(polku)])
     return polku
 
 
@@ -80,7 +80,7 @@ def test_kommentti_komento_luo_kommentin(tmp_path: Path) -> None:
     head = repo.commit()
     evidence_polku = tmp_path / "evidence.json"
     main(["arvioi", "--base", base, "--head", head, "--repo-polku", str(repo.juuri),
-          "--policy", str(tmp_path / "ei-ole.yml"), "--evidence", str(evidence_polku)])
+          "--policy", "ei-ole.yml", "--evidence", str(evidence_polku)])
     vale = ValeGh({"issues/8/comments": []})
     koodi = main([
         "kommentti", "--evidence", str(evidence_polku), "--repo", "omistaja/keksitty", "--pr", "8",
@@ -97,7 +97,7 @@ def test_tarkista_tapaukset_kaatuu_poikkeamasta(tmp_path: Path, capsys: pytest.C
     head = repo.commit()
     yml = tmp_path / "tapaukset.yml"
     yml.write_text(f"tapaukset:\n  - {{nimi: ohjeet, base: {base}, head: {head}, odotettu_verdict: KOVA}}\n", encoding="utf-8")
-    komento = ["tarkista-tapaukset", str(yml), "--repo-polku", str(repo.juuri), "--policy", str(tmp_path / "ei-ole.yml")]
+    komento = ["tarkista-tapaukset", str(yml), "--repo-polku", str(repo.juuri), "--policy", "ei-ole.yml"]
     assert main(komento) == 2, "oletuslähde on base, joten --base tarvitaan"
     assert main([*komento, "--lahde", "head"]) == 0
     yml.write_text(f"tapaukset:\n  - {{nimi: ohjeet, base: {base}, head: {head}, odotettu_verdict: VAPAA}}\n", encoding="utf-8")

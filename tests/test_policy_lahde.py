@@ -85,19 +85,36 @@ def test_head_ja_base_antavat_eri_verdictin(tmp_path: Path) -> None:
 
 
 def test_pelkka_koodi_eri_verdict_lahteen_mukaan(tmp_path: Path) -> None:
-    """Base-policy ei tunne pehmeää kategoriaa, head-policy tuntee: VAPAA vs PEHMEÄ."""
-    repo, base, head = policy_pr(tmp_path)
+    """Sama koodimuutos: basen policy tuntee pehmeän kategorian (PEHMEÄ), työpuun policy ei (VAPAA)."""
+    repo, _, pehmea_base = policy_pr(tmp_path)
     repo.git("checkout", "-q", "policy-muutos")
-    vain_policy = head
-    repo.kirjoita("kayttoliittyma/nakymat/etusivu.ts", rivit(31))
-    head2 = repo.commit("koodi")
-    repo.kirjoita(".portti/policy.yml", PEHMEA_LASKENTA)
-    pehmea_base = repo.git("rev-parse", "HEAD")
-    assert pehmea_base == head2
-    tulos_head = arvioi_json(repo, vain_policy, head2, "--policy-lahde", "head")
-    tulos_base = arvioi_json(repo, base, head2, "--policy-lahde", "base")
+    repo.kirjoita("palvelin/sovellus/laskenta/ydin.py", rivit(30) + "lisays\ntoinen\n")
+    head = repo.commit("koodi")
+    repo.kirjoita(".portti/policy.yml", "invarianttitestit: []\n")
+    tulos_base = arvioi_json(repo, pehmea_base, head, "--policy-lahde", "base")
+    tulos_head = arvioi_json(repo, pehmea_base, head, "--policy-lahde", "head")
+    assert tulos_base["verdict"] == "PEHMEÄ" and tulos_base["policy_lahde"] == "base"
     assert tulos_head["verdict"] == "VAPAA" and tulos_head["policy_lahde"] == "head"
-    assert tulos_base["policy_lahde"] == "base"
+
+
+def test_basen_lukuvirhe_ei_vaihdu_oletuspolicyyn(tmp_path: Path) -> None:
+    """Puuttuva tiedosto antaa oletuksen; tuntematon base ja repon ulkopuolinen polku kaatavat luvun."""
+    repo, base, _ = policy_pr(tmp_path)
+    kohde = tmp_path / "lahde"
+    with pytest.raises(PolicyLahdeVirhe, match="ei voitu lukea basesta"):
+        valmistele_tiedosto(repo.juuri, "f" * 40, Path(".portti/policy.yml"), "base", "enforce", kohde)
+    for polku in (repo.juuri / ".portti/policy.yml", Path("../repo/.portti/policy.yml")):
+        with pytest.raises(PolicyLahdeVirhe, match="suhteellinen polku repon sisällä"):
+            valmistele_tiedosto(repo.juuri, base, polku, "base", "enforce", kohde)
+    polku, lahde = valmistele_tiedosto(repo.juuri, base, Path("./.portti/policy.yml"), "base", "enforce", kohde)
+    assert polku is not None and lahde.toteutunut == "base", "./-alku ei tee tiedostosta puuttuvaa"
+    repo.git("checkout", "-q", "main")
+    repo.kirjoita(":policy.yml", "invarianttitestit: []\n")
+    kaksoispiste = repo.commit("policy, jonka nimi alkaa kaksoispisteellä")
+    polku, lahde = valmistele_tiedosto(repo.juuri, kaksoispiste, Path(":policy.yml"), "base", "enforce", kohde)
+    assert polku is not None and lahde.toteutunut == "base"
+    polku, lahde = valmistele_tiedosto(repo.juuri, base, Path(".portti"), "base", "enforce", kohde)
+    assert polku is None and lahde.toteutunut == "oletus", "kansio ei ole tiedosto"
 
 
 def test_ilman_base_policya_arvioidaan_oletuksella_eika_headin_policylla(tmp_path: Path) -> None:

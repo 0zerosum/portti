@@ -21,7 +21,7 @@ def evidence_tiedosto(tmp_path: Path, nimi: str) -> tuple[Path, str]:
     head = repo.commit()
     polku = tmp_path / f"{nimi}.json"
     main(["arvioi", "--base", base, "--head", head, "--repo-polku", str(repo.juuri), "--policy-lahde", "head",
-          "--policy", str(tmp_path / "ei-ole.yml"), "--evidence", str(polku)])
+          "--policy", "ei-ole.yml", "--evidence", str(polku)])
     return polku, head
 
 

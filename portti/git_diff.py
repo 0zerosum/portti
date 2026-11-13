@@ -39,9 +39,15 @@ def ratkaise_sha(repo: Path, viite: str) -> str:
 
 
 def nayta_tiedosto(repo: Path, viite: str, polku: str) -> str | None:
-    """Tiedoston sisältö revisiossa, None jos tiedostoa ei ole."""
+    """Tiedoston sisältö revisiossa. None vain, kun revisio löytyy eikä polussa ole tiedostoa.
+
+    Puuttuva tiedosto ja tuntematon revisio eivät saa näyttää samalta: puuttuva policy tarkoittaa
+    oletuspolicyä. Revisio varmistetaan siksi ensin, ja tuntematon revisio nostaa virheen
+    (subprocess.CalledProcessError). Kansio, alimoduuli ja polku, jota revisiossa ei voi olla, antavat None.
+    """
+    aja_git(repo, "rev-parse", "--verify", "--quiet", f"{viite}^{{tree}}")
     tulos = subprocess.run(
-        ["git", "-C", str(repo), "show", f"{viite}:{polku}"],
+        ["git", "-C", str(repo), "cat-file", "blob", f"{viite}:{polku}"],
         capture_output=True,
     )
     if tulos.returncode != 0:
