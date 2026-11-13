@@ -87,6 +87,11 @@ def test_action_antaa_kommentoijan_kommenttiaskeleelle() -> None:
     assert action["inputs"]["kommentoija"]["default"] == "github-actions[bot]"
 
 
+def test_portin_oma_ajo_on_shadow_tilassa() -> None:
+    oma = lue(TYONKULUT / "portti.yml")
+    assert askel(oma["jobs"]["portti"], "Aja portti tästä checkoutista")["with"]["tila"] == "shadow"
+
+
 def test_ohjaus_on_workflow_call_eika_hae_prn_koodia() -> None:
     data = lue(TYONKULUT / "ohjaus.yml")
     assert set(data["on"]["workflow_call"]["inputs"]) >= {"testit_tyonkulku", "portti_tyonkulku", "kortti_ajo_tyonkulku"}
