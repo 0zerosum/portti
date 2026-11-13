@@ -105,6 +105,32 @@ def test_tarkista_tapaukset_kaatuu_poikkeamasta(tmp_path: Path, capsys: pytest.C
     assert "EROAA ohjeet" in capsys.readouterr().out
 
 
+def test_tarkista_tapaukset_puuttuva_tiedosto_headissa(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Käsin ajettuna puuttuva tiedosto on virhe; actionin lipulla --valinnainen se ohittaa ajon."""
+    repo, _ = perusrepo(tmp_path / "repo")
+    komento = ["tarkista-tapaukset", ".portti/tapaukset.yml", "--repo-polku", str(repo.juuri), "--lahde", "head"]
+    assert main(komento) == 2
+    assert main([*komento, "--valinnainen"]) == 0
+    assert "ohitetaan" in capsys.readouterr().err
+
+
+def test_tarkista_tapaukset_ajaa_basen_tapaukset_vaikka_pr_poistaa_tiedoston(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Basen tapaus viittaa commitiin, jota ei ole: ajo kaatuu poikkeamaan, vaikka head on poistanut tiedoston."""
+    repo, _ = perusrepo(tmp_path / "repo")
+    repo.git("checkout", "-q", "main")
+    repo.kirjoita(".portti/tapaukset.yml",
+                  f"tapaukset:\n  - {{nimi: kadonnut, base: {'f' * 40}, head: {'e' * 40}, odotettu_verdict: VAPAA}}\n")
+    base = repo.commit("tapaukset mainiin")
+    repo.haara("poisto", base)
+    repo.git("rm", "-q", ".portti/tapaukset.yml")
+    repo.commit("tapaukset pois")
+    komento = ["tarkista-tapaukset", ".portti/tapaukset.yml", "--repo-polku", str(repo.juuri), "--base", base, "--valinnainen"]
+    assert main(komento) == 1
+    assert "EROAA kadonnut" in capsys.readouterr().out
+
+
 def test_shadow_raportti_komento(capsys: pytest.CaptureFixture[str]) -> None:
     vale = ValeGh({"pr list": []})
     assert main(["shadow-raportti", "--repo", "omistaja/keksitty", "--repo", "omistaja/toinen",

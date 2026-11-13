@@ -114,8 +114,9 @@ runs:
           --evidence portti-evidence.json --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMERO" \
           --artefakti-url "$ARTEFAKTI_URL"
 
+    # Askel ajetaan aina: komento päättää itse, onko tapaustiedosto valitussa lähteessä. Ehto, joka katsoisi
+    # työtilaa, ohittaisi basen tapaukset PR:ssä, joka poistaa tiedoston.
     - name: Repon regressiotapaukset
-      if: ${{ hashFiles(inputs.tapaukset_polku) != '' }}
       shell: bash
       env:
         PYTHONPATH: ${{ github.action_path }}
@@ -127,7 +128,7 @@ runs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         python -m portti.cli tarkista-tapaukset "$TAPAUKSET_POLKU" --policy "$POLICY_POLKU" \
-          --lahde "$POLICY_LAHDE" --tila "$TILA" --base "$BASE_SHA"
+          --lahde "$POLICY_LAHDE" --tila "$TILA" --base "$BASE_SHA" --valinnainen
 
     - name: Enforce (estävä verdict kaataa ajon; shadow ei koskaan)
       shell: bash

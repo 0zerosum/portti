@@ -65,6 +65,8 @@ def _lisaa_tapaukset(alikomennot: argparse._SubParsersAction) -> None:  # type: 
     komento.add_argument("--lahde", choices=LAHTEET, default="base", help="mistä policy ja tapaukset luetaan")
     komento.add_argument("--tila", choices=TILAT, default="shadow")
     komento.add_argument("--base", default=None, help="base-viite, kun lähde on base")
+    komento.add_argument("--valinnainen", action="store_true",
+                         help="puuttuva tapaustiedosto ohittaa ajon myös, kun lähde on head")
 
 
 def _lisaa_shadow(alikomennot: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]

@@ -65,6 +65,20 @@ def test_run_lohkot_kayttavat_ymparistomuuttujia_eivat_lausekkeita(nimi: str) ->
         assert "${{" not in lohko, f"{nimi}: lauseke run-lohkossa"
 
 
+def actionin_askeleet() -> tuple[dict[str, Any], dict[str, Any]]:
+    action = yaml.safe_load((JUURI / "action.yml").read_text(encoding="utf-8"))
+    return action, {"steps": action["runs"]["steps"]}
+
+
+def test_action_ajaa_tapaukset_aina() -> None:
+    """Tapausaskeleella ei ole ehtoa, joka katsoisi työtilaa: komento päättää, onko tiedosto lähteessä."""
+    _, askeleet = actionin_askeleet()
+    tapaukset = askel(askeleet, "Repon regressiotapaukset")
+    assert "if" not in tapaukset and "--valinnainen" in tapaukset["run"]
+    paikat = jarjestys(askeleet, "Kirjoita tai päivitä", "Repon regressiotapaukset", "Enforce")
+    assert paikat == sorted(paikat), "kommentti ennen tapauksia, esto viimeisenä"
+
+
 def test_ohjaus_on_workflow_call_eika_hae_prn_koodia() -> None:
     data = lue(TYONKULUT / "ohjaus.yml")
     assert set(data["on"]["workflow_call"]["inputs"]) >= {"testit_tyonkulku", "portti_tyonkulku", "kortti_ajo_tyonkulku"}

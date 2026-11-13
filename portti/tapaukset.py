@@ -1,7 +1,12 @@
-"""Kuluttajarepon regressiotapaukset: base, head, odotettu verdict (ja tier)."""
+"""Kuluttajarepon regressiotapaukset: base, head, odotettu verdict (ja tier).
+
+Tapaus, jonka commitia ei löydy tai jonka diffiä git ei pysty lukemaan, raportoidaan eroavana syineen,
+ja muut tapaukset ajetaan silti.
+"""
 
 from __future__ import annotations
 
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +20,7 @@ from portti.verdict import VERDICTIT
 
 SALLITUT_AVAIMET = {"nimi", "base", "head", "odotettu_verdict", "odotettu_tier"}
 PAKOLLISET_AVAIMET = {"nimi", "base", "head", "odotettu_verdict"}
+EI_ARVIOTA = "ei arvioitu"
 
 
 class TapausVirhe(ValueError):
@@ -35,10 +41,11 @@ class TapausTulos:
     tapaus: Tapaus
     verdict: str
     tier: str
+    virhe: str | None = None
 
     @property
     def ok(self) -> bool:
-        if self.verdict != self.tapaus.odotettu_verdict:
+        if self.virhe is not None or self.verdict != self.tapaus.odotettu_verdict:
             return False
         return self.tapaus.odotettu_tier is None or self.tier == self.tapaus.odotettu_tier
 
@@ -74,9 +81,18 @@ def aja_tapaukset(repo_polku: Path, tapaukset: list[Tapaus], policy: Policy) -> 
     tulokset: list[TapausTulos] = []
     for tapaus in tapaukset:
         konteksti = Konteksti("tapaus", None, tapaus.base, tapaus.head, None, "tapaukset")
-        arvio = arvioi(repo_polku, tapaus.base, tapaus.head, policy, konteksti)
+        try:
+            arvio = arvioi(repo_polku, tapaus.base, tapaus.head, policy, konteksti)
+        except subprocess.CalledProcessError as virhe:
+            tulokset.append(TapausTulos(tapaus, EI_ARVIOTA, EI_ARVIOTA, _gitin_virhe(virhe)))
+            continue
         tulokset.append(TapausTulos(tapaus, arvio.verdict.verdict, arvio.luokitus.tier))
     return tulokset
+
+
+def _gitin_virhe(virhe: subprocess.CalledProcessError) -> str:
+    viesti = virhe.stderr.decode("utf-8", errors="replace").strip() if virhe.stderr else ""
+    return f"git ei pystynyt lukemaan basea tai headia: {viesti or virhe}"
 
 
 def muotoile_tulokset(tulokset: list[TapausTulos]) -> str:
@@ -86,5 +102,6 @@ def muotoile_tulokset(tulokset: list[TapausTulos]) -> str:
         odotus = tulos.tapaus.odotettu_verdict
         if tulos.tapaus.odotettu_tier:
             odotus += f"/{tulos.tapaus.odotettu_tier}"
-        rivit.append(f"{merkki} {tulos.tapaus.nimi}: odotettu {odotus}, saatu {tulos.verdict}/{tulos.tier}")
+        saatu = f"saatu {tulos.verdict}/{tulos.tier}" if tulos.virhe is None else f"{EI_ARVIOTA} ({tulos.virhe})"
+        rivit.append(f"{merkki} {tulos.tapaus.nimi}: odotettu {odotus}, {saatu}")
     return "\n".join(rivit)
