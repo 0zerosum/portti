@@ -50,6 +50,19 @@ def test_puuttuva_commit_raportoidaan_eroavana_ja_muut_ajetaan(tmp_path: Path) -
     assert "OK   dokumentaatio: odotettu VAPAA, saatu VAPAA/T0" in teksti
 
 
+def test_tapaus_jonka_diffissa_on_nimi_joka_ei_ole_utf8_raportoidaan_eroavana(tmp_path: Path) -> None:
+    repo, base = perusrepo(tmp_path / "repo")
+    repo.lisaa_tavupolku(b"docs/ohje_\xff.md", "ohje\n")
+    head = repo.commit_indeksi("dokumentti, jonka nimi ei ole UTF-8:aa")
+    yml = tmp_path / "tapaukset.yml"
+    yml.write_text(
+        f"tapaukset:\n  - {{nimi: outo nimi, base: {base}, head: {head}, odotettu_verdict: VAPAA}}\n",
+        encoding="utf-8",
+    )
+    [tulos] = aja_tapaukset(repo.juuri, lue_tapaukset(yml), lataa_policy(None))
+    assert not tulos.ok and tulos.virhe is not None and "ei ole UTF-8:aa" in tulos.virhe
+
+
 def test_tyhja_tapaustiedosto_on_sallittu(tmp_path: Path) -> None:
     yml = tmp_path / "tapaukset.yml"
     yml.write_text("tapaukset: []\n", encoding="utf-8")

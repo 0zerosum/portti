@@ -15,6 +15,7 @@ import yaml
 
 from portti.arviointi import arvioi
 from portti.evidence import Konteksti
+from portti.git_diff import NimiVirhe
 from portti.policy import Policy
 from portti.verdict import VERDICTIT
 
@@ -85,6 +86,9 @@ def aja_tapaukset(repo_polku: Path, tapaukset: list[Tapaus], policy: Policy) -> 
             arvio = arvioi(repo_polku, tapaus.base, tapaus.head, policy, konteksti)
         except subprocess.CalledProcessError as virhe:
             tulokset.append(TapausTulos(tapaus, EI_ARVIOTA, EI_ARVIOTA, _gitin_virhe(virhe)))
+            continue
+        except NimiVirhe as virhe:
+            tulokset.append(TapausTulos(tapaus, EI_ARVIOTA, EI_ARVIOTA, str(virhe)))
             continue
         tulokset.append(TapausTulos(tapaus, arvio.verdict.verdict, arvio.luokitus.tier))
     return tulokset

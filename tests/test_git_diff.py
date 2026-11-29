@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from portti.git_diff import lue_diff, nayta_tiedosto, polun_laji, ratkaise_sha
-from tests.apu_git import perusrepo, rivit
+from portti.git_diff import NimiVirhe, lue_diff, nayta_tiedosto, polun_laji, ratkaise_sha
+from tests.apu_git import luo_testitiedosto, perusrepo, rivit
 
 
 def test_lisays_muutos_poisto_ja_rename(tmp_path: Path) -> None:
@@ -82,3 +82,16 @@ def test_polun_laji_erottaa_puuttuvan_tiedoston_kansion_ja_tuntemattoman_revisio
     for viite in ("f" * 40, "-q", "--all", ""):
         with pytest.raises(subprocess.CalledProcessError):
             polun_laji(repo.juuri, viite, "README.md")
+
+
+def test_tiedostonimi_joka_ei_ole_utf8_pysayttaa_diffin_luvun(tmp_path: Path) -> None:
+    """Korvausmerkillä purettu nimi ei löytyisi gitistä, ja poistettu testitiedosto laskettaisiin tyhjäksi."""
+    repo, _ = perusrepo(tmp_path)
+    nimi = b"tests/test_\xff.py"
+    repo.lisaa_tavupolku(nimi, luo_testitiedosto(5))
+    base = repo.commit_indeksi("testitiedosto, jonka nimi ei ole UTF-8:aa")
+    repo.poista_tavupolku(nimi)
+    head = repo.commit_indeksi("testitiedoston poisto")
+    with pytest.raises(NimiVirhe, match="ei ole UTF-8:aa"):
+        lue_diff(repo.juuri, base, head)
+    assert lue_diff(repo.juuri, head, head) == []

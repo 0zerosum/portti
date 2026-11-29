@@ -25,13 +25,27 @@ class MuutettuTiedosto:
         return self.tila in ("A", "R", "C")
 
 
+class NimiVirhe(ValueError):
+    """Diffissä on tiedostonimi, jota ei voi purkaa UTF-8:na."""
+
+
+def _aja_git_tavuina(repo: Path, *argumentit: str) -> bytes:
+    return subprocess.run(["git", "-C", str(repo), *argumentit], check=True, capture_output=True).stdout
+
+
 def aja_git(repo: Path, *argumentit: str) -> str:
-    tulos = subprocess.run(
-        ["git", "-C", str(repo), *argumentit],
-        check=True,
-        capture_output=True,
-    )
-    return tulos.stdout.decode("utf-8", errors="replace")
+    return _aja_git_tavuina(repo, *argumentit).decode("utf-8", errors="replace")
+
+
+def _aja_diff(repo: Path, *argumentit: str) -> str:
+    """Diffin polut tarkasti: korvausmerkillä purettu nimi ei löytyisi gitistä, ja tiedosto laskettaisiin tyhjäksi."""
+    try:
+        return _aja_git_tavuina(repo, "diff", *argumentit).decode("utf-8")
+    except UnicodeDecodeError as virhe:
+        raise NimiVirhe(
+            "diffissä on tiedostonimi, joka ei ole UTF-8:aa: moottori ei voi lukea tiedoston sisältöä, "
+            "joten muutosta ei arvioida"
+        ) from virhe
 
 
 def ratkaise_sha(repo: Path, viite: str) -> str:
@@ -114,13 +128,11 @@ def _jasenna_numstat(teksti: str) -> list[tuple[str, int, int, bool]]:
 
 
 def lue_diff(repo: Path, base: str, head: str) -> list[MuutettuTiedosto]:
-    """Muutetut tiedostot välillä merge-base(base, head)..head."""
+    """Muutetut tiedostot välillä merge-base(base, head)..head. Nimi, joka ei ole UTF-8:aa, nostaa NimiVirheen."""
     alue = f"{base}...{head}"
-    tilat = _jasenna_tilat(aja_git(repo, "diff", "--name-status", "-M", "-z", alue))
+    tilat = _jasenna_tilat(_aja_diff(repo, "--name-status", "-M", "-z", alue))
     tiedostot: list[MuutettuTiedosto] = []
-    for polku, lisatty, poistettu, binaari in _jasenna_numstat(
-        aja_git(repo, "diff", "--numstat", "-M", "-z", alue)
-    ):
+    for polku, lisatty, poistettu, binaari in _jasenna_numstat(_aja_diff(repo, "--numstat", "-M", "-z", alue)):
         tila, vanha = tilat.get(polku, ("M", None))
         tiedostot.append(MuutettuTiedosto(polku, tila, vanha, lisatty, poistettu, binaari))
     return sorted(tiedostot, key=lambda tiedosto: tiedosto.polku)
