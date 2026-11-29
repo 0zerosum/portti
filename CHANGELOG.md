@@ -92,6 +92,11 @@
     (`./`-alku, osa `.` tai `..`, `//`), on latausvirhe. Aiemmin deny-malli `./infra/**` ei osunut koskaan, ja
     invarianttitestin `./tests/x.py` muutos jäi laskematta (tier T0). Policy, jossa on tällainen rivi, ei enää
     lataudu: korjaa rivi muotoon `infra/**` tai `tests/x.py`.
+  - Diffin luku: tiedostonimi, joka ei ole UTF-8:aa, pysäyttää arvion virheeseen (tapausajossa tapaus raportoidaan
+    eroavana). Aiemmin nimi purettiin korvausmerkillä, tiedostoa ei löytynyt gitistä ja esimerkiksi poistetun
+    testitiedoston testimäärä laskettiin nollaksi.
+  - `--kommentoija` ei saa olla tyhjä (`kommentti`, `shadow-raportti`, ohjauksen komennot): tyhjä tunnus ei täsmää
+    mihinkään kommenttiin, ja uusi kommentti syntyisi joka ajossa.
   - Policyn ja tapausten luku basesta: vain basesta puuttuva tiedosto antaa oletuspolicyn tai ohittaa tapaukset.
     Tuntematon base tai polku, joka ei ole suhteellinen polku repon sisällä, kaataa ajon virheeseen. Samoin
     polku, jossa basessa on kansio tai alimoduuli, ja tiedosto, jonka basen puu nimeää mutta jonka sisältöä

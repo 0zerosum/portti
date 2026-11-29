@@ -171,6 +171,10 @@ diffin polkuun, jolloin sen muutos jäisi laskematta. Invarianttitestin polku ki
 täsmälleen kuten git sen näyttää (`tests/x.py`), ilman alku- ja loppuvinoviivaa. Mallin
 alussa `/` on sallittu ja ankkuroi mallin repon juureen.
 
+Tiedostonimi, joka ei ole UTF-8:aa, pysäyttää arvion: moottori ei voi lukea sellaisen tiedoston
+sisältöä gitistä, joten se ei arvaa. PR, jonka diffissä on tällainen nimi, jää ilman verdictiä ja
+check kaatuu.
+
 ## Muut komennot
 
 - `portti shadow-raportti --repo <omistaja/repo> [--repo <toinen>] --alkaen <VVVV-KK-PP> [--json]
