@@ -84,6 +84,16 @@ def test_polun_laji_erottaa_puuttuvan_tiedoston_kansion_ja_tuntemattoman_revisio
             polun_laji(repo.juuri, viite, "README.md")
 
 
+def test_polun_laji_luetaan_repon_juuresta_vaikka_ajetaan_alikansiosta(tmp_path: Path) -> None:
+    """Sisältö luetaan aina repon juuresta (`<viite>:<polku>`), joten lajinkin on tultava sieltä."""
+    repo, base = perusrepo(tmp_path)
+    alikansio = repo.juuri / "palvelin"
+    assert polun_laji(alikansio, base, "README.md") == "blob"
+    assert polun_laji(alikansio, base, "palvelin/sovellus") == "tree"
+    assert polun_laji(alikansio, base, "sovellus") is None
+    assert nayta_tiedosto(alikansio, base, "README.md") == "# Keksitty projekti\n"
+
+
 def test_tiedostonimi_joka_ei_ole_utf8_pysayttaa_diffin_luvun(tmp_path: Path) -> None:
     """Korvausmerkillä purettu nimi ei löytyisi gitistä, ja poistettu testitiedosto laskettaisiin tyhjäksi."""
     repo, _ = perusrepo(tmp_path)

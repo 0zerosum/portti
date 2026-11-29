@@ -131,6 +131,15 @@ def test_basen_tiedosto_jonka_sisaltoa_ei_saada_on_virhe_eika_oletuspolicy(tmp_p
         valmistele_tiedosto(repo.juuri, base, Path(".portti/policy.yml"), "base", "enforce", tmp_path / "lahde")
 
 
+def test_basen_policy_luetaan_myos_kun_repo_polku_on_alikansio(tmp_path: Path) -> None:
+    """Alikansiosta ajettu luku ei saa vaihtua oletuspolicyyn, kun juuressa on policy."""
+    repo, _, head = policy_pr(tmp_path)
+    alikansio = repo.juuri / "palvelin"
+    polku, lahde = valmistele_tiedosto(alikansio, head, Path(".portti/policy.yml"), "base", "enforce", tmp_path / "lahde")
+    assert polku is not None and lahde.toteutunut == "base"
+    assert polku.read_text(encoding="utf-8") == repo.git("show", f"{head}:.portti/policy.yml") + "\n"
+
+
 def test_ilman_base_policya_arvioidaan_oletuksella_eika_headin_policylla(tmp_path: Path) -> None:
     """PR lisää policyn, joka tekisi docs-muutoksesta pehmeän: oletus ei tunne sitä, kommentti syntyy silti."""
     repo, base = perusrepo(tmp_path / "repo")

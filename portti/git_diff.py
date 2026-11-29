@@ -74,15 +74,18 @@ def polun_laji(repo: Path, viite: str, polku: str) -> str | None:
 
     Lukee vain puut, joten tulos ei riipu siitä, voiko itse tiedoston lukea: näin puuttuva tiedosto
     erottuu tiedostosta, jonka luku epäonnistuu. Tuntematon revisio, rikkinäinen puu ja tyhjä polku
-    nostavat virheen (subprocess.CalledProcessError). Polku, joka listaa kansion sisällön (loppuvinoviiva, piste), on "tree".
+    nostavat virheen (subprocess.CalledProcessError). Polku luetaan repon juuresta kuten tiedoston sisältökin,
+    ei työhakemistosta. Polku, joka listaa kansion sisällön (kansio loppuvinoviivalla, piste), on "tree".
     """
-    listaus = aja_git(repo, "--literal-pathspecs", "ls-tree", "-z", f"{viite}^{{tree}}", "--", polku)
+    listaus = aja_git(
+        repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", f"{viite}^{{tree}}", "--", polku
+    )
     rivit = [rivi for rivi in listaus.split("\0") if rivi]
     if not rivit:
         return None
     for rivi in rivit:
         tiedot, _, nimi = rivi.partition("\t")
-        if PurePosixPath(nimi) == PurePosixPath(polku) and not polku.endswith("/"):
+        if PurePosixPath(nimi) == PurePosixPath(polku):
             return tiedot.split(" ")[1]
     return "tree"
 
