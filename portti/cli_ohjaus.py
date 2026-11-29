@@ -23,12 +23,13 @@ from portti.ohjaus import (
     paatos_sanakirjaksi,
     paatos_tekstiksi,
 )
+from portti.kommentti import tarkista_kommentoija
 from portti.ohjaus_kommentti import OHJAUKSEN_KOMMENTOIJA
 from portti.ohjaus_toteutus import Asetukset, Katselmoijat, KorjausAjo, Toteutus, edellinen_paatos, toteuta
 
 
 def _lisaa_kommentoija(komento: argparse.ArgumentParser) -> None:
-    komento.add_argument("--kommentoija", default=OHJAUKSEN_KOMMENTOIJA,
+    komento.add_argument("--kommentoija", default=OHJAUKSEN_KOMMENTOIJA, type=tarkista_kommentoija,
                          help="tunnus, jonka kirjoittama ohjauskommentti luetaan ja päivitetään; muiden kommentit ohitetaan")
 
 

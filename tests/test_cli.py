@@ -139,3 +139,17 @@ def test_shadow_raportti_komento(capsys: pytest.CaptureFixture[str]) -> None:
     assert "omistaja/keksitty, omistaja/toinen" in tuloste and "Suljettuja PR:iä 0" in tuloste
     assert main(["shadow-raportti", "--repo", "omistaja/keksitty", "--alkaen", "2026-10-01", "--json"], api=vale.api()) == 0
     assert json.loads(capsys.readouterr().out)["pudotetut_draftit"] == 0
+
+
+@pytest.mark.parametrize("komento", [
+    ["kommentti", "--evidence", "evidence.json", "--repo", "omistaja/keksitty", "--pr", "8"],
+    ["shadow-raportti", "--repo", "omistaja/keksitty", "--alkaen", "2026-01-01"],
+    ["ohjaus-edellinen", "--repo", "omistaja/keksitty", "--pr", "8"],
+])
+def test_tyhja_kommentoija_hylataan_komentorivilla(komento: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    """Tyhjä tunnus ei täsmäisi mihinkään kommenttiin, ja uusi kommentti syntyisi joka ajossa."""
+    for arvo in ("", "  "):
+        with pytest.raises(SystemExit) as lopetus:
+            main([*komento, "--kommentoija", arvo])
+        assert lopetus.value.code == 2
+    assert "--kommentoija" in capsys.readouterr().err

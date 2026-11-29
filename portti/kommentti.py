@@ -98,6 +98,13 @@ def renderoi(evidence: dict[str, Any], artefakti_url: str | None) -> str:
     return "\n".join(rivit) + "\n"
 
 
+def tarkista_kommentoija(arvo: str) -> str:
+    """Komentorivin --kommentoija: tyhjä tunnus ei täsmää mihinkään kommenttiin, ja kommentteja kertyisi joka ajossa."""
+    if not arvo.strip():
+        raise ValueError("kommentoija ei saa olla tyhjä")
+    return arvo
+
+
 def kommentin_kirjoittaja(kommentti: dict[str, Any]) -> str:
     """Kirjoittajan tunnus GitHubin API:n kommenttioliosta; tyhjä, jos tietoa ei ole."""
     kayttaja = kommentti.get("user")

@@ -20,7 +20,7 @@ from portti.cli_ohjaus import (
     lisaa_ohjaus_komennot,
 )
 from portti.github_api import GitHubApi
-from portti.kommentti import TYONKULUN_KOMMENTOIJA
+from portti.kommentti import TYONKULUN_KOMMENTOIJA, tarkista_kommentoija
 from portti.policy_lahde import LAHTEET, TILAT
 from portti.version import VERSIO
 
@@ -48,7 +48,7 @@ def _lisaa_kommentti(alikomennot: argparse._SubParsersAction) -> None:  # type: 
     komento.add_argument("--repo", required=True)
     komento.add_argument("--pr", type=int, required=True)
     komento.add_argument("--artefakti-url", default=None)
-    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA,
+    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA, type=tarkista_kommentoija,
                          help="tunnus, jonka kirjoittamaa portin kommenttia päivitetään; muiden kommentit ohitetaan")
 
 
@@ -74,7 +74,7 @@ def _lisaa_shadow(alikomennot: argparse._SubParsersAction) -> None:  # type: ign
     komento.add_argument("--repo", action="append", required=True, help="omistaja/repo; toistettavissa")
     komento.add_argument("--alkaen", required=True, help="päivämäärä VVVV-KK-PP")
     komento.add_argument("--json", action="store_true", help="tuloste JSONina markdownin sijaan")
-    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA,
+    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA, type=tarkista_kommentoija,
                          help="tunnus, jonka kommenteista portin konedata luetaan")
 
 
