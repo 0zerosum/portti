@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from portti.git_diff import lue_diff, nayta_tiedosto, ratkaise_sha
+from portti.git_diff import lue_diff, nayta_tiedosto, polun_laji, ratkaise_sha
 from tests.apu_git import perusrepo, rivit
 
 
@@ -68,3 +68,17 @@ def test_nayta_tiedosto_lukee_erikoiset_nimet(tmp_path: Path) -> None:
     head = repo.commit()
     for nimi in (":policy.yml", "tests/:test_alku.py", "nimi\nrivilla.md", "väli lyönti/ääkkönen.md"):
         assert nayta_tiedosto(repo.juuri, head, nimi) == "sisalto\n", nimi
+
+
+def test_polun_laji_erottaa_puuttuvan_tiedoston_kansion_ja_tuntemattoman_revision(tmp_path: Path) -> None:
+    repo, base = perusrepo(tmp_path)
+    assert polun_laji(repo.juuri, base, "README.md") == "blob"
+    assert polun_laji(repo.juuri, base, "./README.md") == "blob"
+    assert polun_laji(repo.juuri, base, "ei/ole.py") is None
+    for kansio in ("palvelin", "palvelin/", "."):
+        assert polun_laji(repo.juuri, base, kansio) == "tree", kansio
+    with pytest.raises(subprocess.CalledProcessError):
+        polun_laji(repo.juuri, base, "")
+    for viite in ("f" * 40, "-q", "--all", ""):
+        with pytest.raises(subprocess.CalledProcessError):
+            polun_laji(repo.juuri, viite, "README.md")

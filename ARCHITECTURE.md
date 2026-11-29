@@ -13,7 +13,7 @@ pinnatulla sha:lla.
 | `portti/policy.py` | oletus- ja repopolicyn yhdistäminen (`laajenna_<avain>`), `Policy`-olio, päällekkäisyystarkistuksen kutsu |
 | `portti/paallekkaisyys.py` | allow vs kova/pehmea mallitasolla (literaali tai glob, joka sisältyy toiseen); ei_laskennassa saa leikata |
 | `portti/policy_lahde.py` | policyn ja tapausten luku headista tai basesta (`git show <base-sha>:polku`) tilan mukaan |
-| `portti/git_diff.py` | `git diff base...head` numstat ja name-status (renamet mukaan), tiedoston sisältö revisiosta |
+| `portti/git_diff.py` | `git diff base...head` numstat ja name-status (renamet mukaan), tiedoston sisältö ja polun laji revisiosta |
 | `portti/invariantit.py` | testifunktioiden laskenta, invarianttitestien tarkistus |
 | `portti/luokittelu.py` | substantiiviset rivit ja tiedostot, alueet, deny-osumat, kielletyt uudet polut, tier |
 | `portti/verdict.py` | sääntö koodissa: PUUTE > KOVA > LIIAN-ISO > PEHMEÄ > VAPAA, portaat S0–S3 |

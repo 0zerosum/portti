@@ -4,8 +4,9 @@ Oletus on base kaikissa tiloissa, jotta PR ei voi muuttaa sääntöjä, joilla s
 Head valitaan eksplisiittisesti (policyn kehitys-PR:t); auto valitsee tilan mukaan. Jos basessa ei
 ole tiedostoa, luetaan pelkkä oletuspolicy (merkintä "oletus"), ei koskaan headia: oletus tulee
 pinnatun moottorin mukana eikä ole PR:n käsissä, joten se ei ole kevennysreitti. "Ei tiedostoa" tarkoittaa
-vain sitä, että base löytyy eikä polussa ole tiedostoa: jos basea ei löydy tai polku ei ole repon sisäinen
-suhteellinen polku, luku kaatuu virheeseen eikä vaihdu oletukseen.
+vain sitä, että base löytyy eikä sen puussa ole polussa mitään: jos basea ei löydy, polku ei ole repon
+sisäinen suhteellinen polku, polussa on kansio tai alimoduuli tai tiedoston sisältöä ei saada, luku kaatuu
+virheeseen eikä vaihdu oletukseen.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from portti.git_diff import nayta_tiedosto
+from portti.git_diff import nayta_tiedosto, polun_laji
 
 LAHTEET = ("auto", "head", "base")
 TILAT = ("shadow", "enforce")
@@ -51,10 +52,15 @@ def _lue_basesta(repo: Path, base_sha: str, polku: Path) -> str | None:
     if polku.is_absolute() or ".." in polku.parts:
         raise PolicyLahdeVirhe(f"polun {polku} on oltava suhteellinen polku repon sisällä, kun lähde on base")
     try:
-        return nayta_tiedosto(repo, base_sha, polku.as_posix())
+        laji = polun_laji(repo, base_sha, polku.as_posix())
+        sisalto = nayta_tiedosto(repo, base_sha, polku.as_posix()) if laji == "blob" else None
     except subprocess.CalledProcessError as virhe:
         syy = virhe.stderr.decode("utf-8", errors="replace").strip() if virhe.stderr else str(virhe)
         raise PolicyLahdeVirhe(f"tiedostoa {polku} ei voitu lukea basesta {base_sha[:12]}: {syy}") from virhe
+    if laji is not None and sisalto is None:
+        selitys = "polku ei ole tiedosto" if laji != "blob" else "tiedoston sisältöä ei saatu"
+        raise PolicyLahdeVirhe(f"tiedostoa {polku} ei voitu lukea basesta {base_sha[:12]}: {selitys}")
+    return sisalto
 
 
 def valmistele_tiedosto(

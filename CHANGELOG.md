@@ -89,7 +89,9 @@
   - Polkumallit: polku verrataan kokonaan, ja rivinvaihto polussa on tavallinen merkki. Aiemmin `**` ei kattanut
     polkua, jonka nimessä oli rivinvaihto, ja polun loppuun lisätty rivinvaihto kelpasi mallin loppuun.
   - Policyn ja tapausten luku basesta: vain basesta puuttuva tiedosto antaa oletuspolicyn tai ohittaa tapaukset.
-    Tuntematon base tai polku, joka ei ole suhteellinen polku repon sisällä, kaataa ajon virheeseen.
+    Tuntematon base tai polku, joka ei ole suhteellinen polku repon sisällä, kaataa ajon virheeseen. Samoin
+    polku, jossa basessa on kansio tai alimoduuli, ja tiedosto, jonka basen puu nimeää mutta jonka sisältöä
+    ei saada luettua (`git ls-tree` kertoo, onko polussa tiedosto, ennen kuin sisältö luetaan).
   - Regressiotapaukset: tapaus, jonka commitia ei löydy, raportoidaan eroavana ja muut tapaukset ajetaan.
     Actionin tapausaskel ajetaan aina (`tarkista-tapaukset --valinnainen`), joten basen tapaukset ajetaan, vaikka
     PR poistaisi tapaustiedoston.

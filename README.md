@@ -125,8 +125,9 @@ kehitys-PR:ille. Jos basessa ei ole policyä, luetaan pelkkä oletuspolicy ja ko
 kertoo sen (`Policy: oletus (basessa … ei policy.yml-tiedostoa)`); PR:n omaa policyä ei lueta
 ilman `policy_lahde: head`. Oletus tulee pinnatun moottorin mukana, joten se ei ole
 kevennysreitti. Sama koskee regressiotapauksia: basesta puuttuva tapaustiedosto ohittaa
-askeleen, ja basen tapaukset ajetaan, vaikka PR poistaisi tiedoston. Jos basea ei voi lukea tai
-polku ei ole suhteellinen polku repon sisällä, ajo kaatuu virheeseen eikä vaihdu oletuspolicyyn.
+askeleen, ja basen tapaukset ajetaan, vaikka PR poistaisi tiedoston. Jos basea ei voi lukea,
+polku ei ole suhteellinen polku repon sisällä, polussa on basessa kansio tai alimoduuli tai tiedoston
+sisältöä ei saada luettua, ajo kaatuu virheeseen eikä vaihdu oletuspolicyyn.
 Enforce- ja shadow-ajo kirjoittavat kumpikin oman kommenttinsa.
 
 Enforce-tilassa estävä verdict tekee checkistä punaisen. Check on neuvoa-antava:

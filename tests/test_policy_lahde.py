@@ -113,8 +113,22 @@ def test_basen_lukuvirhe_ei_vaihdu_oletuspolicyyn(tmp_path: Path) -> None:
     kaksoispiste = repo.commit("policy, jonka nimi alkaa kaksoispisteellä")
     polku, lahde = valmistele_tiedosto(repo.juuri, kaksoispiste, Path(":policy.yml"), "base", "enforce", kohde)
     assert polku is not None and lahde.toteutunut == "base"
-    polku, lahde = valmistele_tiedosto(repo.juuri, base, Path(".portti"), "base", "enforce", kohde)
-    assert polku is None and lahde.toteutunut == "oletus", "kansio ei ole tiedosto"
+
+
+@pytest.mark.parametrize("polku", [".portti", ".portti/", ".", ""])
+def test_kansio_policyn_polkuna_on_virhe_eika_oletuspolicy(tmp_path: Path, polku: str) -> None:
+    repo, base, _ = policy_pr(tmp_path)
+    with pytest.raises(PolicyLahdeVirhe, match="polku ei ole tiedosto"):
+        valmistele_tiedosto(repo.juuri, base, Path(polku), "base", "enforce", tmp_path / "lahde")
+
+
+def test_basen_tiedosto_jonka_sisaltoa_ei_saada_on_virhe_eika_oletuspolicy(tmp_path: Path) -> None:
+    """Puu nimeää tiedoston, mutta sen objekti puuttuu (rikkinäinen tai osittainen klooni)."""
+    repo, base, _ = policy_pr(tmp_path)
+    tiiviste = repo.git("rev-parse", f"{base}:.portti/policy.yml")
+    (repo.juuri / ".git/objects" / tiiviste[:2] / tiiviste[2:]).unlink()
+    with pytest.raises(PolicyLahdeVirhe, match="tiedoston sisältöä ei saatu"):
+        valmistele_tiedosto(repo.juuri, base, Path(".portti/policy.yml"), "base", "enforce", tmp_path / "lahde")
 
 
 def test_ilman_base_policya_arvioidaan_oletuksella_eika_headin_policylla(tmp_path: Path) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,24 @@ def nayta_tiedosto(repo: Path, viite: str, polku: str) -> str | None:
     if tulos.returncode != 0:
         return None
     return tulos.stdout.decode("utf-8", errors="replace")
+
+
+def polun_laji(repo: Path, viite: str, polku: str) -> str | None:
+    """Mitä revision puussa on polussa: "blob", "tree" tai "commit" (alimoduuli); None, jos ei mitään.
+
+    Lukee vain puut, joten tulos ei riipu siitä, voiko itse tiedoston lukea: näin puuttuva tiedosto
+    erottuu tiedostosta, jonka luku epäonnistuu. Tuntematon revisio, rikkinäinen puu ja tyhjä polku
+    nostavat virheen (subprocess.CalledProcessError). Polku, joka listaa kansion sisällön (loppuvinoviiva, piste), on "tree".
+    """
+    listaus = aja_git(repo, "--literal-pathspecs", "ls-tree", "-z", f"{viite}^{{tree}}", "--", polku)
+    rivit = [rivi for rivi in listaus.split("\0") if rivi]
+    if not rivit:
+        return None
+    for rivi in rivit:
+        tiedot, _, nimi = rivi.partition("\t")
+        if PurePosixPath(nimi) == PurePosixPath(polku) and not polku.endswith("/"):
+            return tiedot.split(" ")[1]
+    return "tree"
 
 
 def _jasenna_tilat(teksti: str) -> dict[str, tuple[str, str | None]]:
