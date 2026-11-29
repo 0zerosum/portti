@@ -88,6 +88,10 @@
 - Version 0.3.0 katselmoinnin korjaukset:
   - Polkumallit: polku verrataan kokonaan, ja rivinvaihto polussa on tavallinen merkki. Aiemmin `**` ei kattanut
     polkua, jonka nimessä oli rivinvaihto, ja polun loppuun lisätty rivinvaihto kelpasi mallin loppuun.
+  - Policyn lataus: malli tai invarianttitestin polku, joka ei kirjoitusasunsa takia voi osua gitin polkuun
+    (`./`-alku, osa `.` tai `..`, `//`), on latausvirhe. Aiemmin deny-malli `./infra/**` ei osunut koskaan, ja
+    invarianttitestin `./tests/x.py` muutos jäi laskematta (tier T0). Policy, jossa on tällainen rivi, ei enää
+    lataudu: korjaa rivi muotoon `infra/**` tai `tests/x.py`.
   - Policyn ja tapausten luku basesta: vain basesta puuttuva tiedosto antaa oletuspolicyn tai ohittaa tapaukset.
     Tuntematon base tai polku, joka ei ole suhteellinen polku repon sisällä, kaataa ajon virheeseen. Samoin
     polku, jossa basessa on kansio tai alimoduuli, ja tiedosto, jonka basen puu nimeää mutta jonka sisältöä

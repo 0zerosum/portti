@@ -10,7 +10,14 @@ from typing import Any
 import yaml
 
 from portti.paallekkaisyys import etsi_leikkaukset
-from portti.policy_skeema import LAAJENNA, SKEEMA, PolicyVirhe, tarkista, tarkista_pakolliset
+from portti.policy_skeema import (
+    LAAJENNA,
+    SKEEMA,
+    PolicyVirhe,
+    tarkista,
+    tarkista_pakolliset,
+    tarkista_polkujen_muoto,
+)
 from portti.polkumallit import PolkuSaanto
 
 OLETUSPOLICY = Path(__file__).resolve().parent.parent / "defaults" / "policy.yml"
@@ -117,6 +124,7 @@ def tarkista_paallekkaisyydet(policy: Policy) -> None:
 
 def rakenna_policy(yhdistetty: dict[str, Any], oletuksen_sha: str, repon_sha: str | None) -> Policy:
     tarkista_pakolliset(yhdistetty)
+    tarkista_polkujen_muoto(yhdistetty)
     policy = Policy(
         kova=_kategoriat("kova", yhdistetty["deny"]["kova"]),
         pehmea=_kategoriat("pehmea", yhdistetty["deny"]["pehmea"]),

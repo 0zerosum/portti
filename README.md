@@ -162,6 +162,15 @@ PEHMEÄ ei ole hyväksyttävissä millään portaalla. `paitsi`-lista poistaa le
 ei_laskennassa-lista saa leikata deny-polkuja: generoitu tiedosto deny-kansiossa jää
 laskennasta pois, mutta deny osuu siihen silti, eikä T0 synny ilman allow-osumaa.
 
+## Polkujen kirjoitusasu
+
+Git antaa polut repon juuresta ilman `./`-alkua. Policy ei lataudu, jos mallissa tai
+invarianttitestin polussa on osa `.` tai `..` tai tyhjä osa (`//`): malli `./infra/**` ei
+osuisi koskaan, ja invarianttitesti `./tests/x.py` löytyisi gitistä mutta ei täsmäisi
+diffin polkuun, jolloin sen muutos jäisi laskematta. Invarianttitestin polku kirjoitetaan
+täsmälleen kuten git sen näyttää (`tests/x.py`), ilman alku- ja loppuvinoviivaa. Mallin
+alussa `/` on sallittu ja ankkuroi mallin repon juureen.
+
 ## Muut komennot
 
 - `portti shadow-raportti --repo <omistaja/repo> [--repo <toinen>] --alkaen <VVVV-KK-PP> [--json]

@@ -7,6 +7,7 @@ Repon policyssa sallitaan lisäksi `laajenna_<avain>` jokaiselle lista-avaimelle
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 from typing import Any
 
 LAAJENNA = "laajenna_"
@@ -105,3 +106,54 @@ def tarkista_pakolliset(yhdistetty: dict[str, Any]) -> None:
     kova = yhdistetty["deny"].get("kova", {})
     if SUOJATTU_KATEGORIA not in kova or not kova[SUOJATTU_KATEGORIA].get("polut"):
         raise PolicyVirhe(f"policy: kova-kategoria {SUOJATTU_KATEGORIA} puuttuu")
+
+
+def _mallin_muotovirhe(malli: str) -> str | None:
+    osat = malli.strip().strip("/").split("/")
+    if "" in osat:
+        return "tyhjä polun osa"
+    if "." in osat or ".." in osat:
+        return "polun osa . tai .."
+    return None
+
+
+def _polun_muotovirhe(polku: str) -> str | None:
+    if polku.startswith("/") or polku != PurePosixPath(polku).as_posix() or ".." in polku.split("/"):
+        return "kirjoita polku repon juuresta alkaen ilman ./-alkua, //-kohtaa ja loppuvinoviivaa"
+    return None
+
+
+def _nimetyt_mallit(yhdistetty: dict[str, Any]) -> list[tuple[str, str]]:
+    mallit = [
+        (f"deny.{taso}.{nimi}.polut", malli)
+        for taso in ("kova", "pehmea")
+        for nimi, kategoria in yhdistetty["deny"].get(taso, {}).items()
+        for malli in kategoria.get("polut", [])
+    ]
+    for avain in ("lukkotiedostot", "kielletyt_uudet_polut", "generoidut", "testit"):
+        mallit += [(avain, malli) for malli in yhdistetty[avain]]
+    for avain in ("allow", "ei_laskennassa"):
+        for lista in ("polut", "paitsi"):
+            mallit += [(f"{avain}.{lista}", malli) for malli in yhdistetty[avain].get(lista, [])]
+    return mallit
+
+
+def tarkista_polkujen_muoto(yhdistetty: dict[str, Any]) -> None:
+    """Malli tai polku, joka ei kirjoitusasunsa takia voi osua gitin polkuun, on virhe.
+
+    Git antaa polut repon juuresta ilman ./-alkua. Malli `./infra/**` ei siksi osuisi koskaan, ja
+    invarianttitesti `./tests/x.py` löytyisi gitistä mutta ei täsmäisi diffin polkuun: sääntö olisi
+    hiljaa tehoton.
+    """
+    virheet = [
+        f"{avain}: {malli!r}: {syy}"
+        for avain, malli in _nimetyt_mallit(yhdistetty)
+        if (syy := _mallin_muotovirhe(malli)) is not None
+    ]
+    virheet += [
+        f"invarianttitestit: {polku!r}: {syy}"
+        for polku in yhdistetty["invarianttitestit"]
+        if (syy := _polun_muotovirhe(polku)) is not None
+    ]
+    if virheet:
+        raise PolicyVirhe("policy: polku tai malli ei voi osua mihinkään tiedostoon:\n  " + "\n  ".join(virheet))
