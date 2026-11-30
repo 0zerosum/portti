@@ -2,7 +2,9 @@ name: Portti
 description: >-
   Deterministinen katselmointiportti. Luokittelee PR:n diffin repon policyn mukaan,
   kirjoittaa evidence-JSONin artefaktiksi ja yhden päivittyvän PR-kommentin.
-  Shadow-tilassa ei hyväksy, ei pyydä muutoksia eikä estä mergeä.
+  Shadow-tilassa ei hyväksy, ei pyydä muutoksia eikä kaada ajoa. Enforce-tilassa estävä
+  verdict (PUUTE, KOVA, LIIAN-ISO) kaataa viimeisen askeleen kommentin jälkeen; punainen
+  check on neuvoa-antava, koska Free-tason yksityisrepossa ei ole pakollisia checkejä.
 
 inputs:
   policy_polku:
@@ -10,16 +12,33 @@ inputs:
     required: false
     default: .portti/policy.yml
   tapaukset_polku:
-    description: Repon regressiotapaukset; ajetaan, jos tiedosto on olemassa. Poikkeama kaataa askeleen.
+    description: >-
+      Repon regressiotapaukset; ajetaan, jos tiedosto on olemassa policyn lähteessä (oletuksena base),
+      muuten askel ohitetaan. Poikkeama kaataa askeleen.
     required: false
     default: .portti/tapaukset.yml
   tila:
-    description: shadow (vain kommentti) tai enforce (ei toteutettu, kaatuu).
+    description: >-
+      shadow (vain kommentti, ei kaada ajoa) tai enforce (estävä verdict kaataa esto-askeleen
+      kommentin ja artefaktin jälkeen). Policyn lähde valitaan erikseen (policy_lahde).
     required: false
     default: shadow
+  policy_lahde:
+    description: >-
+      Mistä policy ja tapaukset luetaan: base (base-haaran versio, oletus), head (PR:n versio) tai auto
+      (shadow → head, enforce → base). Jos basessa ei ole policyä, luetaan pelkkä oletuspolicy ja
+      kommentti kertoo sen; headia ei lueta ilman eksplisiittistä valintaa.
+    required: false
+    default: base
   github_token:
     description: Token, jolla luetaan PR:n tila ja kirjoitetaan kommentti (pull-requests write).
     required: true
+  kommentoija:
+    description: >-
+      Tunnus, jonka nimissä github_token kirjoittaa kommentin. Portti päivittää vain tämän tunnuksen
+      kommenttia. Vaihda vain, jos github_token ei ole työnkulun oma GITHUB_TOKEN.
+    required: false
+    default: github-actions[bot]
   python_versio:
     description: Python-tulkin versio moottorille.
     required: false
@@ -67,6 +86,7 @@ runs:
         PR_NUMERO: ${{ github.event.pull_request.number }}
         TEKIJA: ${{ github.event.pull_request.user.login }}
         POLICY_POLKU: ${{ inputs.policy_polku }}
+        POLICY_LAHDE: ${{ inputs.policy_lahde }}
         TILA: ${{ inputs.tila }}
         DRAFT: ${{ steps.edellytykset.outputs.draft }}
         KONFLIKTI: ${{ steps.edellytykset.outputs.konflikti }}
@@ -76,7 +96,7 @@ runs:
         [ "$KONFLIKTI" = "true" ] && liput+=(--konflikti)
         python -m portti.cli arvioi \
           --base "$BASE_SHA" --head "$HEAD_SHA" \
-          --policy "$POLICY_POLKU" --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMERO" \
+          --policy "$POLICY_POLKU" --policy-lahde "$POLICY_LAHDE" --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMERO" \
           --tekija "$TEKIJA" --tila "$TILA" --evidence portti-evidence.json "${liput[@]}"
 
     - name: Lataa evidence artefaktiksi
@@ -95,17 +115,31 @@ runs:
         PYTHONSAFEPATH: "1"
         PR_NUMERO: ${{ github.event.pull_request.number }}
         ARTEFAKTI_URL: ${{ steps.artefakti.outputs.artifact-url }}
+        KOMMENTOIJA: ${{ inputs.kommentoija }}
       run: |
         python -m portti.cli kommentti \
           --evidence portti-evidence.json --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMERO" \
-          --artefakti-url "$ARTEFAKTI_URL"
+          --artefakti-url "$ARTEFAKTI_URL" --kommentoija "$KOMMENTOIJA"
 
+    # Askel ajetaan aina: komento päättää itse, onko tapaustiedosto valitussa lähteessä. Ehto, joka katsoisi
+    # työtilaa, ohittaisi basen tapaukset PR:ssä, joka poistaa tiedoston.
     - name: Repon regressiotapaukset
-      if: ${{ hashFiles(inputs.tapaukset_polku) != '' }}
       shell: bash
       env:
         PYTHONPATH: ${{ github.action_path }}
         PYTHONSAFEPATH: "1"
         TAPAUKSET_POLKU: ${{ inputs.tapaukset_polku }}
         POLICY_POLKU: ${{ inputs.policy_polku }}
-      run: python -m portti.cli tarkista-tapaukset "$TAPAUKSET_POLKU" --policy "$POLICY_POLKU"
+        POLICY_LAHDE: ${{ inputs.policy_lahde }}
+        TILA: ${{ inputs.tila }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        python -m portti.cli tarkista-tapaukset "$TAPAUKSET_POLKU" --policy "$POLICY_POLKU" \
+          --lahde "$POLICY_LAHDE" --tila "$TILA" --base "$BASE_SHA" --valinnainen
+
+    - name: Enforce (estävä verdict kaataa ajon; shadow ei koskaan)
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}
+        PYTHONSAFEPATH: "1"
+      run: python -m portti.cli esto --evidence portti-evidence.json

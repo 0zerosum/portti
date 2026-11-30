@@ -1,4 +1,8 @@
-"""Komentorivi: arvioi, kommentti, tarkista-tapaukset, shadow-raportti."""
+"""Komentorivi: arvioi, kommentti, esto, tarkista-tapaukset, shadow-raportti, ohjaus-edellinen, ohjaa,
+ohjaus-toteuta, ohjaus-ajo-paattyi, malli, kortin-tila.
+
+Toteutukset ovat cli_komennot.py:ssä, cli_ohjaus.py:ssä ja cli_malli.py:ssä.
+"""
 
 from __future__ import annotations
 
@@ -6,17 +10,19 @@ import argparse
 import sys
 from pathlib import Path
 
-from portti.arviointi import arvioi
-from portti.evidence import Konteksti, evidence_tekstiksi, kirjoita_evidence, lue_evidence
+from portti.cli_komennot import komento_arvioi, komento_esto, komento_kommentti, komento_shadow, komento_tapaukset
+from portti.cli_malli import komento_kortin_tila, komento_malli, lisaa_malli_komennot
+from portti.cli_ohjaus import (
+    komento_ohjaa,
+    komento_ohjaus_ajo_paattyi,
+    komento_ohjaus_edellinen,
+    komento_ohjaus_toteuta,
+    lisaa_ohjaus_komennot,
+)
 from portti.github_api import GitHubApi
-from portti.kommentti import kirjoita_tai_paivita, renderoi
-from portti.luokittelu import Edellytykset
-from portti.policy import lataa_policy
-from portti.shadow import kokoa_shadow_raportti, muotoile_shadow_raportti
-from portti.tapaukset import aja_tapaukset, lue_tapaukset, muotoile_tulokset
+from portti.kommentti import TYONKULUN_KOMMENTOIJA, tarkista_kommentoija
+from portti.policy_lahde import LAHTEET, TILAT
 from portti.version import VERSIO
-
-TILAT = ("shadow", "enforce")
 
 
 def _lisaa_arvioi(alikomennot: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -24,6 +30,8 @@ def _lisaa_arvioi(alikomennot: argparse._SubParsersAction) -> None:  # type: ign
     komento.add_argument("--base", required=True)
     komento.add_argument("--head", required=True)
     komento.add_argument("--policy", type=Path, default=Path(".portti/policy.yml"))
+    komento.add_argument("--policy-lahde", choices=LAHTEET, default="base",
+                         help="base = base-haaran policy (oletus), head = PR:n oma policy, auto = tilan mukaan")
     komento.add_argument("--repo-polku", type=Path, default=Path("."))
     komento.add_argument("--repo", default="paikallinen")
     komento.add_argument("--pr", type=int, default=None)
@@ -40,6 +48,13 @@ def _lisaa_kommentti(alikomennot: argparse._SubParsersAction) -> None:  # type: 
     komento.add_argument("--repo", required=True)
     komento.add_argument("--pr", type=int, required=True)
     komento.add_argument("--artefakti-url", default=None)
+    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA, type=tarkista_kommentoija,
+                         help="tunnus, jonka kirjoittamaa portin kommenttia päivitetään; muiden kommentit ohitetaan")
+
+
+def _lisaa_esto(alikomennot: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
+    komento = alikomennot.add_parser("esto", help="enforce: palauta 1, jos evidencen verdict estää")
+    komento.add_argument("--evidence", type=Path, required=True)
 
 
 def _lisaa_tapaukset(alikomennot: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
@@ -47,12 +62,20 @@ def _lisaa_tapaukset(alikomennot: argparse._SubParsersAction) -> None:  # type: 
     komento.add_argument("tapaukset", type=Path)
     komento.add_argument("--policy", type=Path, default=Path(".portti/policy.yml"))
     komento.add_argument("--repo-polku", type=Path, default=Path("."))
+    komento.add_argument("--lahde", choices=LAHTEET, default="base", help="mistä policy ja tapaukset luetaan")
+    komento.add_argument("--tila", choices=TILAT, default="shadow")
+    komento.add_argument("--base", default=None, help="base-viite, kun lähde on base")
+    komento.add_argument("--valinnainen", action="store_true",
+                         help="puuttuva tapaustiedosto ohittaa ajon myös, kun lähde on head")
 
 
 def _lisaa_shadow(alikomennot: argparse._SubParsersAction) -> None:  # type: ignore[type-arg]
     komento = alikomennot.add_parser("shadow-raportti", help="vertaa portin verdictit PR:ien lopputuloksiin")
-    komento.add_argument("--repo", required=True, help="omistaja/repo")
+    komento.add_argument("--repo", action="append", required=True, help="omistaja/repo; toistettavissa")
     komento.add_argument("--alkaen", required=True, help="päivämäärä VVVV-KK-PP")
+    komento.add_argument("--json", action="store_true", help="tuloste JSONina markdownin sijaan")
+    komento.add_argument("--kommentoija", default=TYONKULUN_KOMMENTOIJA, type=tarkista_kommentoija,
+                         help="tunnus, jonka kommenteista portin konedata luetaan")
 
 
 def rakenna_jasennin() -> argparse.ArgumentParser:
@@ -61,48 +84,12 @@ def rakenna_jasennin() -> argparse.ArgumentParser:
     alikomennot = jasennin.add_subparsers(dest="komento", required=True)
     _lisaa_arvioi(alikomennot)
     _lisaa_kommentti(alikomennot)
+    _lisaa_esto(alikomennot)
     _lisaa_tapaukset(alikomennot)
     _lisaa_shadow(alikomennot)
+    lisaa_ohjaus_komennot(alikomennot)
+    lisaa_malli_komennot(alikomennot)
     return jasennin
-
-
-def komento_arvioi(argumentit: argparse.Namespace) -> int:
-    if argumentit.tila == "enforce":
-        print("portti: tila enforce ei toteutettu", file=sys.stderr)
-        return 2
-    policy = lataa_policy(argumentit.policy)
-    konteksti = Konteksti(argumentit.repo, argumentit.pr, argumentit.base, argumentit.head, argumentit.tekija, argumentit.tila)
-    edellytykset = Edellytykset(draft=argumentit.draft, konflikti=argumentit.konflikti)
-    arvio = arvioi(argumentit.repo_polku, argumentit.base, argumentit.head, policy, konteksti, edellytykset)
-    if argumentit.evidence is not None:
-        kirjoita_evidence(arvio.evidence, argumentit.evidence)
-    else:
-        print(evidence_tekstiksi(arvio.evidence), end="")
-    print(f"portti: {arvio.verdict.verdict} tier={arvio.luokitus.tier} "
-          f"portaat={','.join(arvio.verdict.hyvaksyttavissa_portaalla) or '-'}", file=sys.stderr)
-    return 0
-
-
-def komento_kommentti(argumentit: argparse.Namespace, api: GitHubApi) -> int:
-    evidence = lue_evidence(argumentit.evidence)
-    teksti = renderoi(evidence, argumentit.artefakti_url)
-    toimi = kirjoita_tai_paivita(api, argumentit.repo, argumentit.pr, teksti)
-    print(f"portti: kommentti {toimi}", file=sys.stderr)
-    return 0
-
-
-def komento_tapaukset(argumentit: argparse.Namespace) -> int:
-    policy = lataa_policy(argumentit.policy)
-    tulokset = aja_tapaukset(argumentit.repo_polku, lue_tapaukset(argumentit.tapaukset), policy)
-    print(muotoile_tulokset(tulokset))
-    eroavat = [tulos for tulos in tulokset if not tulos.ok]
-    print(f"portti: {len(tulokset) - len(eroavat)}/{len(tulokset)} tapausta kunnossa", file=sys.stderr)
-    return 1 if eroavat else 0
-
-
-def komento_shadow(argumentit: argparse.Namespace, api: GitHubApi) -> int:
-    print(muotoile_shadow_raportti(kokoa_shadow_raportti(api, argumentit.repo, argumentit.alkaen)))
-    return 0
 
 
 def main(argv: list[str] | None = None, api: GitHubApi | None = None) -> int:
@@ -112,8 +99,22 @@ def main(argv: list[str] | None = None, api: GitHubApi | None = None) -> int:
         return komento_arvioi(argumentit)
     if argumentit.komento == "kommentti":
         return komento_kommentti(argumentit, api)
+    if argumentit.komento == "esto":
+        return komento_esto(argumentit)
     if argumentit.komento == "tarkista-tapaukset":
         return komento_tapaukset(argumentit)
+    if argumentit.komento == "ohjaus-edellinen":
+        return komento_ohjaus_edellinen(argumentit, api)
+    if argumentit.komento == "ohjaa":
+        return komento_ohjaa(argumentit)
+    if argumentit.komento == "ohjaus-toteuta":
+        return komento_ohjaus_toteuta(argumentit, api)
+    if argumentit.komento == "ohjaus-ajo-paattyi":
+        return komento_ohjaus_ajo_paattyi(argumentit, api)
+    if argumentit.komento == "malli":
+        return komento_malli(argumentit)
+    if argumentit.komento == "kortin-tila":
+        return komento_kortin_tila(argumentit)
     return komento_shadow(argumentit, api)
 
 

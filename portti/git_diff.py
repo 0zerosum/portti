@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 @dataclass(frozen=True)
@@ -25,13 +25,27 @@ class MuutettuTiedosto:
         return self.tila in ("A", "R", "C")
 
 
+class NimiVirhe(ValueError):
+    """Diffissä on tiedostonimi, jota ei voi purkaa UTF-8:na."""
+
+
+def _aja_git_tavuina(repo: Path, *argumentit: str) -> bytes:
+    return subprocess.run(["git", "-C", str(repo), *argumentit], check=True, capture_output=True).stdout
+
+
 def aja_git(repo: Path, *argumentit: str) -> str:
-    tulos = subprocess.run(
-        ["git", "-C", str(repo), *argumentit],
-        check=True,
-        capture_output=True,
-    )
-    return tulos.stdout.decode("utf-8", errors="replace")
+    return _aja_git_tavuina(repo, *argumentit).decode("utf-8", errors="replace")
+
+
+def _aja_diff(repo: Path, *argumentit: str) -> str:
+    """Diffin polut tarkasti: korvausmerkillä purettu nimi ei löytyisi gitistä, ja tiedosto laskettaisiin tyhjäksi."""
+    try:
+        return _aja_git_tavuina(repo, "diff", *argumentit).decode("utf-8")
+    except UnicodeDecodeError as virhe:
+        raise NimiVirhe(
+            "diffissä on tiedostonimi, joka ei ole UTF-8:aa: moottori ei voi lukea tiedoston sisältöä, "
+            "joten muutosta ei arvioida"
+        ) from virhe
 
 
 def ratkaise_sha(repo: Path, viite: str) -> str:
@@ -39,14 +53,41 @@ def ratkaise_sha(repo: Path, viite: str) -> str:
 
 
 def nayta_tiedosto(repo: Path, viite: str, polku: str) -> str | None:
-    """Tiedoston sisältö revisiossa, None jos tiedostoa ei ole."""
+    """Tiedoston sisältö revisiossa. None vain, kun revisio löytyy eikä polussa ole tiedostoa.
+
+    Puuttuva tiedosto ja tuntematon revisio eivät saa näyttää samalta: puuttuva policy tarkoittaa
+    oletuspolicyä. Revisio varmistetaan siksi ensin, ja tuntematon revisio nostaa virheen
+    (subprocess.CalledProcessError). Kansio, alimoduuli ja polku, jota revisiossa ei voi olla, antavat None.
+    """
+    aja_git(repo, "rev-parse", "--verify", "--quiet", f"{viite}^{{tree}}")
     tulos = subprocess.run(
-        ["git", "-C", str(repo), "show", f"{viite}:{polku}"],
+        ["git", "-C", str(repo), "cat-file", "blob", f"{viite}:{polku}"],
         capture_output=True,
     )
     if tulos.returncode != 0:
         return None
     return tulos.stdout.decode("utf-8", errors="replace")
+
+
+def polun_laji(repo: Path, viite: str, polku: str) -> str | None:
+    """Mitä revision puussa on polussa: "blob", "tree" tai "commit" (alimoduuli); None, jos ei mitään.
+
+    Lukee vain puut, joten tulos ei riipu siitä, voiko itse tiedoston lukea: näin puuttuva tiedosto
+    erottuu tiedostosta, jonka luku epäonnistuu. Tuntematon revisio, rikkinäinen puu ja tyhjä polku
+    nostavat virheen (subprocess.CalledProcessError). Polku luetaan repon juuresta kuten tiedoston sisältökin,
+    ei työhakemistosta. Polku, joka listaa kansion sisällön (kansio loppuvinoviivalla, piste), on "tree".
+    """
+    listaus = aja_git(
+        repo, "--literal-pathspecs", "ls-tree", "--full-tree", "-z", f"{viite}^{{tree}}", "--", polku
+    )
+    rivit = [rivi for rivi in listaus.split("\0") if rivi]
+    if not rivit:
+        return None
+    for rivi in rivit:
+        tiedot, _, nimi = rivi.partition("\t")
+        if PurePosixPath(nimi) == PurePosixPath(polku):
+            return tiedot.split(" ")[1]
+    return "tree"
 
 
 def _jasenna_tilat(teksti: str) -> dict[str, tuple[str, str | None]]:
@@ -90,13 +131,11 @@ def _jasenna_numstat(teksti: str) -> list[tuple[str, int, int, bool]]:
 
 
 def lue_diff(repo: Path, base: str, head: str) -> list[MuutettuTiedosto]:
-    """Muutetut tiedostot välillä merge-base(base, head)..head."""
+    """Muutetut tiedostot välillä merge-base(base, head)..head. Nimi, joka ei ole UTF-8:aa, nostaa NimiVirheen."""
     alue = f"{base}...{head}"
-    tilat = _jasenna_tilat(aja_git(repo, "diff", "--name-status", "-M", "-z", alue))
+    tilat = _jasenna_tilat(_aja_diff(repo, "--name-status", "-M", "-z", alue))
     tiedostot: list[MuutettuTiedosto] = []
-    for polku, lisatty, poistettu, binaari in _jasenna_numstat(
-        aja_git(repo, "diff", "--numstat", "-M", "-z", alue)
-    ):
+    for polku, lisatty, poistettu, binaari in _jasenna_numstat(_aja_diff(repo, "--numstat", "-M", "-z", alue)):
         tila, vanha = tilat.get(polku, ("M", None))
         tiedostot.append(MuutettuTiedosto(polku, tila, vanha, lisatty, poistettu, binaari))
     return sorted(tiedostot, key=lambda tiedosto: tiedosto.polku)

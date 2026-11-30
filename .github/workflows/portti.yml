@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Shadow: verdict kirjoitetaan kommenttiin eikä kaada ajoa; regressiotapausten poikkeama kaataa.
+  # Policy ja tapaukset luetaan basesta. Moottori ajetaan PR:n omasta checkoutista, joten tulos on
+  # tieto katselmoijalle, ei este.
   portti:
     runs-on: ubuntu-latest
     timeout-minutes: 5
