@@ -28,7 +28,12 @@ def edustaja(malli: str) -> str:
 
 
 def sisaltyy(sisempi: str, ulompi: str) -> bool:
-    """Sisältyykö sisempi malli ulompaan: sama malli, tai ulompi osuu sisemmän edustajaan."""
+    """Sisältyykö sisempi malli ulompaan: sama malli, tai ulompi osuu sisemmän edustajaan.
+
+    Mallit verrataan samassa muodossa kuin ne käännetään (polkumallit: reunojen tyhjät pois), jotta
+    YAML-lohkoskalaarin loppurivinvaihto ei piilota leikkausta.
+    """
+    sisempi, ulompi = sisempi.strip(), ulompi.strip()
     if sisempi == ulompi:
         return True
     kohde = sisempi if on_literaali(sisempi) else edustaja(sisempi)

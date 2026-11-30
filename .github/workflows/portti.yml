@@ -1,4 +1,4 @@
-name: Portti (oma ajo)
+name: Portti (oma shadow-ajo)
 
 on:
   pull_request:
@@ -13,8 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Enforce: policy ja tapaukset basesta, estävä verdict tekee checkistä punaisen.
-  # Punainen check on neuvoa-antava: tässä repossa ei ole pakollisia checkejä, CTO päättää mergestä.
+  # Shadow: verdict kirjoitetaan kommenttiin eikä kaada ajoa; regressiotapausten poikkeama kaataa.
+  # Policy ja tapaukset luetaan basesta. Moottori ajetaan PR:n omasta checkoutista, joten tulos on
+  # tieto katselmoijalle, ei este.
   portti:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -27,5 +28,5 @@ jobs:
         uses: ./
         with:
           policy_polku: .portti/policy.yml
-          tila: enforce
+          tila: shadow
           github_token: ${{ secrets.GITHUB_TOKEN }}

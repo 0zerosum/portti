@@ -29,6 +29,40 @@ def test_tapaukset_ajetaan_ja_verrataan(tmp_path: Path) -> None:
     assert "OK   dokumentaatio" in teksti and "EROAA vaarin odotettu" in teksti
 
 
+def test_puuttuva_commit_raportoidaan_eroavana_ja_muut_ajetaan(tmp_path: Path) -> None:
+    repo, base = perusrepo(tmp_path / "repo")
+    repo.kirjoita("docs/ohje.md", "ohje\nlisays\n")
+    vapaa = repo.commit("dokumentaatio")
+    puuttuva = "f" * 40
+    yml = tmp_path / "tapaukset.yml"
+    yml.write_text(
+        "tapaukset:\n"
+        f"  - {{nimi: head puuttuu, base: {base}, head: {puuttuva}, odotettu_verdict: VAPAA}}\n"
+        f"  - {{nimi: base puuttuu, base: {puuttuva}, head: {vapaa}, odotettu_verdict: VAPAA}}\n"
+        f"  - {{nimi: dokumentaatio, base: {base}, head: {vapaa}, odotettu_verdict: VAPAA}}\n",
+        encoding="utf-8",
+    )
+    tulokset = aja_tapaukset(repo.juuri, lue_tapaukset(yml), lataa_policy(None))
+    assert [tulos.ok for tulos in tulokset] == [False, False, True]
+    assert tulokset[0].virhe is not None and tulokset[2].virhe is None
+    teksti = muotoile_tulokset(tulokset)
+    assert "EROAA head puuttuu: odotettu VAPAA, ei arvioitu (git ei pystynyt lukemaan" in teksti
+    assert "OK   dokumentaatio: odotettu VAPAA, saatu VAPAA/T0" in teksti
+
+
+def test_tapaus_jonka_diffissa_on_nimi_joka_ei_ole_utf8_raportoidaan_eroavana(tmp_path: Path) -> None:
+    repo, base = perusrepo(tmp_path / "repo")
+    repo.lisaa_tavupolku(b"docs/ohje_\xff.md", "ohje\n")
+    head = repo.commit_indeksi("dokumentti, jonka nimi ei ole UTF-8:aa")
+    yml = tmp_path / "tapaukset.yml"
+    yml.write_text(
+        f"tapaukset:\n  - {{nimi: outo nimi, base: {base}, head: {head}, odotettu_verdict: VAPAA}}\n",
+        encoding="utf-8",
+    )
+    [tulos] = aja_tapaukset(repo.juuri, lue_tapaukset(yml), lataa_policy(None))
+    assert not tulos.ok and tulos.virhe is not None and "ei ole UTF-8:aa" in tulos.virhe
+
+
 def test_tyhja_tapaustiedosto_on_sallittu(tmp_path: Path) -> None:
     yml = tmp_path / "tapaukset.yml"
     yml.write_text("tapaukset: []\n", encoding="utf-8")

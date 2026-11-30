@@ -33,6 +33,12 @@ inputs:
   github_token:
     description: Token, jolla luetaan PR:n tila ja kirjoitetaan kommentti (pull-requests write).
     required: true
+  kommentoija:
+    description: >-
+      Tunnus, jonka nimissä github_token kirjoittaa kommentin. Portti päivittää vain tämän tunnuksen
+      kommenttia. Vaihda vain, jos github_token ei ole työnkulun oma GITHUB_TOKEN.
+    required: false
+    default: github-actions[bot]
   python_versio:
     description: Python-tulkin versio moottorille.
     required: false
@@ -109,13 +115,15 @@ runs:
         PYTHONSAFEPATH: "1"
         PR_NUMERO: ${{ github.event.pull_request.number }}
         ARTEFAKTI_URL: ${{ steps.artefakti.outputs.artifact-url }}
+        KOMMENTOIJA: ${{ inputs.kommentoija }}
       run: |
         python -m portti.cli kommentti \
           --evidence portti-evidence.json --repo "$GITHUB_REPOSITORY" --pr "$PR_NUMERO" \
-          --artefakti-url "$ARTEFAKTI_URL"
+          --artefakti-url "$ARTEFAKTI_URL" --kommentoija "$KOMMENTOIJA"
 
+    # Askel ajetaan aina: komento päättää itse, onko tapaustiedosto valitussa lähteessä. Ehto, joka katsoisi
+    # työtilaa, ohittaisi basen tapaukset PR:ssä, joka poistaa tiedoston.
     - name: Repon regressiotapaukset
-      if: ${{ hashFiles(inputs.tapaukset_polku) != '' }}
       shell: bash
       env:
         PYTHONPATH: ${{ github.action_path }}
@@ -127,7 +135,7 @@ runs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         python -m portti.cli tarkista-tapaukset "$TAPAUKSET_POLKU" --policy "$POLICY_POLKU" \
-          --lahde "$POLICY_LAHDE" --tila "$TILA" --base "$BASE_SHA"
+          --lahde "$POLICY_LAHDE" --tila "$TILA" --base "$BASE_SHA" --valinnainen
 
     - name: Enforce (estävä verdict kaataa ajon; shadow ei koskaan)
       shell: bash

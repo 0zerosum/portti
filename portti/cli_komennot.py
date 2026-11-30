@@ -72,7 +72,7 @@ def komento_esto(argumentit: argparse.Namespace) -> int:
 def komento_kommentti(argumentit: argparse.Namespace, api: GitHubApi) -> int:
     evidence = lue_evidence(argumentit.evidence)
     teksti = renderoi(evidence, argumentit.artefakti_url)
-    toimi = kirjoita_tai_paivita(api, argumentit.repo, argumentit.pr, teksti)
+    toimi = kirjoita_tai_paivita(api, argumentit.repo, argumentit.pr, teksti, argumentit.kommentoija)
     print(f"portti: kommentti {toimi}", file=sys.stderr)
     return 0
 
@@ -88,7 +88,9 @@ class _TapausSyote:
 def _tapaukset_headista(argumentit: argparse.Namespace, repo_polku: Path) -> _TapausSyote:
     # Suhteelliset polut ovat repon polkuja, eivät työhakemiston.
     policy = lataa_policy(repo_polku / argumentit.policy)
-    return _TapausSyote(policy, repo_polku / argumentit.tapaukset, "policy ja tapaukset: head")
+    tapaukset = repo_polku / argumentit.tapaukset
+    ohitetaan = argumentit.valinnainen and not tapaukset.exists()
+    return _TapausSyote(policy, tapaukset, "policy ja tapaukset: head", ohitetaan=ohitetaan)
 
 
 def _tapaukset_basesta(argumentit: argparse.Namespace, repo_polku: Path) -> _TapausSyote:
@@ -125,7 +127,7 @@ def komento_tapaukset(argumentit: argparse.Namespace) -> int:
 
 
 def komento_shadow(argumentit: argparse.Namespace, api: GitHubApi) -> int:
-    raportti = kokoa_shadow_raportti(api, argumentit.repo, argumentit.alkaen)
+    raportti = kokoa_shadow_raportti(api, argumentit.repo, argumentit.alkaen, argumentit.kommentoija)
     if argumentit.json:
         print(shadow_raportti_jsoniksi(raportti), end="")
     else:

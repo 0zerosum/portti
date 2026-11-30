@@ -1,8 +1,11 @@
 """Shadow-raportti vale-gh:lla: kaksi repoa, kaksi base-haaraa, draftit pois, kategoriat ja jakaumat."""
 
 import json
+from typing import Any
 
-from portti.kommentti import KONEDATA_ALKU, KONEDATA_LOPPU, tunniste
+import pytest
+
+from portti.kommentti import KONEDATA_ALKU, KONEDATA_LOPPU, TYONKULUN_KOMMENTOIJA, tunniste
 from portti.shadow import (
     EI_KOMMENTTIA,
     MERGETTY_MUUTOSTEN_JALKEEN,
@@ -15,18 +18,21 @@ from portti.shadow_muotoilu import muotoile_shadow_raportti, shadow_raportti_jso
 from tests.apu_gh import ValeGh
 
 
+def kommentti_konedatalla(konedata: Any, kirjoittaja: str = TYONKULUN_KOMMENTOIJA, tila: str = "shadow") -> dict[str, object]:
+    teksti = tunniste(tila) + "\n" + KONEDATA_ALKU + json.dumps(konedata) + KONEDATA_LOPPU + "\nrunko\n"
+    return {"id": 1, "body": teksti, "user": {"login": kirjoittaja}}
+
+
 def portin_kommentti(verdict: str, head_sha: str, tier: str = "T1a", kategoriat: list[str] | None = None,
                      portaat: list[str] | None = None, tila: str = "shadow") -> dict[str, object]:
     konedata = {"verdict": verdict, "tier": tier, "head_sha": head_sha, "moottorin_versio": "0.3.0",
                 "deny_kategoriat": kategoriat or [], "portaat": portaat or [], "tila": tila}
-    teksti = tunniste(tila) + "\n" + KONEDATA_ALKU + json.dumps(konedata) + KONEDATA_LOPPU + "\nrunko\n"
-    return {"id": 1, "body": teksti}
+    return kommentti_konedatalla(konedata, tila=tila)
 
 
 def vanha_kommentti(verdict: str, tier: str, head_sha: str) -> dict[str, object]:
     """Konedata ennen 0.3.0:aa: ei tilaa, kategorioita eikä portaita."""
-    konedata = {"verdict": verdict, "tier": tier, "head_sha": head_sha, "moottorin_versio": "0.2.0"}
-    return {"id": 1, "body": tunniste("shadow") + "\n" + KONEDATA_ALKU + json.dumps(konedata) + KONEDATA_LOPPU + "\n"}
+    return kommentti_konedatalla({"verdict": verdict, "tier": tier, "head_sha": head_sha, "moottorin_versio": "0.2.0"})
 
 
 def pr(numero: int, base: str, merged: bool, head: str, draft: bool = False) -> dict[str, object]:
@@ -114,6 +120,50 @@ def test_shadow_ja_enforce_kommentti_rinnakkain_headiin_tasmaava_voittaa() -> No
     tasmaava, ei_tasmaava = raportti.ryhmat["main"].rivit
     assert tasmaava.verdict == "VAPAA" and tasmaava.lopputulos == MERGETTY_MUUTTAMATTA
     assert ei_tasmaava.verdict == "VAPAA" and ei_tasmaava.lopputulos == MERGETTY_MUUTOSTEN_JALKEEN, "viimeisin, kun mikään ei täsmää"
+
+
+def test_vieraan_kirjoittajan_kommentti_ei_muuta_raporttia() -> None:
+    """Kuka tahansa voi kirjoittaa portin tunnisteen ja konedatan omaan kommenttiinsa: sitä ei lueta."""
+    vieras = kommentti_konedatalla({"verdict": "VAPAA", "tier": "T0", "head_sha": "aaa", "portaat": ["S0"]},
+                                   kirjoittaja="keksitty-tunnus")
+    vale = ValeGh({
+        "pr list": [pr(1, "main", True, "aaa"), pr(2, "main", True, "bbb")],
+        "issues/1/comments": [[portin_kommentti("KOVA", "aaa", kategoriat=["kova:ci"]), vieras]],
+        "issues/2/comments": [[vieras]],
+    })
+    portin, ilman = kokoa_shadow_raportti(vale.api(), ["omistaja/eka"], "2026-10-01").ryhmat["main"].rivit
+    assert portin.verdict == "KOVA" and portin.lopputulos == MERGETTY_MUUTTAMATTA
+    assert ilman.verdict is None and ilman.lopputulos == EI_KOMMENTTIA
+    oma = kokoa_shadow_raportti(vale.api(), ["omistaja/eka"], "2026-10-01", "keksitty-tunnus").ryhmat["main"].rivit
+    assert [rivi.verdict for rivi in oma] == ["VAPAA", "VAPAA"], "kommentoijan voi vaihtaa, jos portti kirjoittaa muulla tunnuksella"
+
+
+@pytest.mark.parametrize(
+    "konedata",
+    [
+        {"verdict": ["KOVA"], "tier": "T1a", "head_sha": "aaa"},
+        {"verdict": "EHKÄ", "tier": "T1a", "head_sha": "aaa"},
+        {"tier": "T1a", "head_sha": "aaa"},
+        {"verdict": "KOVA", "tier": {"a": 1}, "head_sha": "aaa"},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": 7},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": "aaa", "deny_kategoriat": "kova:ci"},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": "aaa", "deny_kategoriat": [["kova:ci"]]},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": "aaa", "portaat": 3},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": "aaa", "portaat": ["S9"]},
+        {"verdict": "KOVA", "tier": "T1a", "head_sha": "aaa", "portaat": [{"a": 1}]},
+    ],
+)
+def test_vaaran_muotoinen_konedata_ohitetaan_eika_kaada_raporttia(konedata: dict[str, Any]) -> None:
+    vale = ValeGh({
+        "pr list": [pr(1, "main", True, "aaa"), pr(2, "main", True, "bbb")],
+        "issues/1/comments": [[kommentti_konedatalla(konedata)]],
+        "issues/2/comments": [[portin_kommentti("PEHMEÄ", "bbb"), kommentti_konedatalla(konedata)]],
+    })
+    raportti = kokoa_shadow_raportti(vale.api(), ["omistaja/eka"], "2026-10-01")
+    rikkinainen, ehja = raportti.ryhmat["main"].rivit
+    assert rikkinainen.verdict is None and rikkinainen.lopputulos == EI_KOMMENTTIA
+    assert ehja.verdict == "PEHMEÄ" and ehja.lopputulos == MERGETTY_MUUTTAMATTA
+    assert muotoile_shadow_raportti(raportti) and json.loads(shadow_raportti_jsoniksi(raportti))
 
 
 def test_haku_kayttaa_alkaen_paivaa() -> None:
