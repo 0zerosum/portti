@@ -11,7 +11,8 @@ kuin kielimallia kutsutaan. Lisää nämä rivit repon kortin pohjaan:
 ## Rivien muoto
 
 Tila- ja mallirivi kirjoitetaan kortin alkuosaan: otsikon jälkeen, ennen ensimmäistä väliotsikkoa, vaakaviivaa,
-koodilohkoa, kaavaa, HTML:ää tai kommenttia. Ne ovat ylätason luettelorivejä muodossa `- Avain: arvo` (myös `*`
+koodilohkoa, kaavaa, HTML:ää tai kommenttia. Kirjoita ne heti otsikon alle: myös kesken riviä oleva HTML-tagi tai
+kulmasulkeissa oleva sana (`<slug>`, koodimerkeissäkin) päättää alkuosan, eikä sen jälkeisiä rivejä lueta. Ne ovat ylätason luettelorivejä muodossa `- Avain: arvo` (myös `*`
 käy, sisennystä enintään kolme välilyöntiä). Jos sama avain on alkuosassa muussa muodossa, esimerkiksi
 `- **Malli:** fable`, `1. Tila: hyväksytty` tai sisennettynä alilistaan, tai kahdesti, ajo ei käynnisty: moottori
 ei arvaa, mitä rivillä tarkoitettiin.

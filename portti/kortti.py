@@ -4,7 +4,9 @@ Moottori lukee kortista vain tilarivin ja mallirivin, esimerkiksi `- Tila: hyvä
 Rivit luetaan kortin raakatekstistä, eikä Markdownin rakennetta tulkita:
 
 - Metarivit ovat kortin alkuosassa: otsikon jälkeen, ennen ensimmäistä väliotsikkoa, vaakaviivaa tai riviä, joka
-  voi avata koodilohkon, kaavan, HTML-lohkon tai kommentin. Alkuosan rivi ei siis voi olla sellaisen sisällä.
+  voi avata koodilohkon tai kaavan tai jossa on missä tahansa kohdassa HTML-tagin tai kommentin alku (`<` ja
+  kirjain, `/`, `!` tai `?`). Alkuosan rivi ei siis voi olla sellaisen sisällä. Sääntö on tarkoituksella karkea:
+  myös koodimerkeissä oleva `<slug>` päättää alkuosan, koska koodimerkkien tulkinta olisi Markdownin jäsennystä.
 - Metarivi on ylätason luettelorivi: `-` tai `*`, enintään kolme välilyöntiä sisennystä. Avain ei riipu
   kirjainkoosta, ja arvosta luetaan pois sulkuhuomautus (`opus (oletus; ...)` on `opus`).
 - Alkuosassa avaimen rivi muussa muodossa (korostus, numerointi, muu luettelomerkki, tehtävälistan ruutu tai
@@ -27,9 +29,11 @@ KOROSTUS = r"[*_`]"
 RUUTU = r"(?:\[[ xX]?\]\s*)?"
 OTSIKKO = re.compile(r"^ {0,3}#{1,6}(?:\s|$)")
 VAAKAVIIVA = re.compile(r"^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$")
-# Rivi, joka voi avata koodilohkon (aita), kaavan ($$) tai HTML-lohkon, myös luettelon tai lainauksen sisällä.
-RAKENTEEN_ALKU = re.compile(r"^[\s>*+\-]*(?:\d+[.)]\s*)?(?:`{3,}|~{3,}|\$\$|<[A-Za-z/!?])")
-KOMMENTIN_ALKU = "<!--"
+# Rivi, joka voi avata koodilohkon (aita) tai kaavan ($$), myös luettelon tai lainauksen sisällä.
+RAKENTEEN_ALKU = re.compile(r"^[\s>*+\-]*(?:\d+[.)]\s*)?(?:`{3,}|~{3,}|\$\$)")
+# HTML-tagin, kommentin tai käsittelyohjeen alku missä tahansa kohdassa riviä. Kesken riviä alkava tagi (esimerkiksi
+# <details>) voi piilottaa seuraavat rivit renderöidystä näkymästä yhtä hyvin kuin rivin alussa oleva.
+HTML_ALKU = re.compile(r"<[A-Za-z/!?]")
 
 
 class KorttiVirhe(ValueError):
@@ -44,7 +48,7 @@ def normalisoi(arvo: str) -> str:
 
 def _paattaa_alkuosan(rivi: str, kortin_otsikko: bool) -> bool:
     """Päättääkö rivi kortin alkuosan. Kortin ensimmäinen rivi saa olla otsikko."""
-    if KOMMENTIN_ALKU in rivi or RAKENTEEN_ALKU.match(rivi) or VAAKAVIIVA.match(rivi):
+    if HTML_ALKU.search(rivi) or RAKENTEEN_ALKU.match(rivi) or VAAKAVIIVA.match(rivi):
         return True
     return OTSIKKO.match(rivi) is not None and not kortin_otsikko
 

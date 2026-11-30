@@ -58,7 +58,7 @@ def komento_kortin_tila(argumentit: argparse.Namespace) -> int:
         return 1
     print(tila or "")
     if argumentit.vaadi is not None and tila != normalisoi(argumentit.vaadi):
-        nykyinen = tila or "merkitsemättä kortin alkuosassa (ennen ensimmäistä väliotsikkoa, vaakaviivaa tai koodilohkoa)"
+        nykyinen = tila or "merkitsemättä kortin alkuosassa (ennen ensimmäistä väliotsikkoa, vaakaviivaa, koodilohkoa tai HTML:ää)"
         print(f"portti: kortin-tila: kortin tila on {nykyinen}, vaaditaan {argumentit.vaadi}", file=sys.stderr)
         return 1
     return 0

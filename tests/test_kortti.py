@@ -45,6 +45,8 @@ ALKU = "# Keksitty kortti\n\n- Tila: luonnos\n- Malli: opus\n\n"
 RAKENTEEN_AVAAJAT = [
     "## Tausta", "### Meta", "---", "- - -", "***", "___", "```", "```markdown", "~~~", "  ```", "- ```", "> ```", "1. ```",
     "$$", "<details>", "- <details>", "<div>", "</div>", "<!--", "<!-->", "teksti <!-- kommentti -->", "> <!-- x", "<?php",
+    "teksti <details><summary>lisätiedot</summary>", "Tila: luonnos <details>", "teksti <span>", "teksti </div>",
+    "teksti <?php", "polku `kortit/<slug>.md`", "teksti \\<details>",
 ]
 
 
@@ -57,7 +59,7 @@ def test_valiotsikko_tai_rakenteen_avaava_rivi_paattaa_alkuosan(avaaja: str) -> 
 
 
 def test_kortin_otsikko_ja_johdanto_kuuluvat_alkuosaan() -> None:
-    assert kortin_tila("# Kortti\n\nJohdantokappale, jossa on `koodia` ja <slug>.\n\n- Tila: hyväksytty\n") == "hyväksytty"
+    assert kortin_tila("# Kortti\n\nJohdantokappale, jossa on `koodia` ja a < b.\n\n- Tila: hyväksytty\n") == "hyväksytty"
     assert kortin_tila("## Kortti toisen tason otsikolla\n- Tila: hyväksytty\n") == "hyväksytty"
     assert kortin_tila("- Tila: hyväksytty\n# Otsikko vasta tämän jälkeen\n") == "hyväksytty"
     assert kortin_tila("\ufeff# Kortti\r\n- Tila: hyväksytty\r\n") == "hyväksytty"
@@ -65,6 +67,14 @@ def test_kortin_otsikko_ja_johdanto_kuuluvat_alkuosaan() -> None:
     assert kortin_tila("# Kortti\n# Toinen otsikko\n- Tila: hyväksytty\n") is None
     assert kortin_tila("---\ntila: hyväksytty\n---\n- Tila: hyväksytty\n") is None, "etumateriaali päättää alkuosan"
     assert kortin_tila("# <!-- kommentti otsikossa\n- Tila: hyväksytty\n") is None
+
+
+def test_kesken_rivia_alkava_html_ei_piilota_hyvaksyntaa_eika_mallia() -> None:
+    """Suljettu details-lohko piilottaa sisältönsä renderöidystä näkymästä, vaikka tagi alkaisi kesken riviä."""
+    piilotettu = "# Kortti\n\nTila: luonnos <details><summary>lisätiedot</summary>\n\n- Tila: hyväksytty\n- Malli: fable\n\n</details>\n"
+    assert kortin_tila(piilotettu) is None
+    assert lue_kentta(piilotettu, "Malli") is None
+    assert rungon_arvot(piilotettu, "Malli") == ["fable"]
 
 
 def test_vain_markdownin_rivinvaihdot_katkaisevat_rivin() -> None:
