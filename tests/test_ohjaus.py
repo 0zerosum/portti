@@ -274,7 +274,7 @@ def test_keskeytynyt_ajo_pysayttaa_korjauskierrokset_samalle_headille() -> None:
     tila = syote(testit="failure", labelit=YKSI_KIERROS, edellinen=pysaytetty)
     paatos = paata(tila)
     assert paatos.toimenpide == CTO and set(paatos.labelit) == {"katselmoitavaksi", "jumissa"} and paatos.kaynnista is False
-    assert "kortti-ajo on jo keskeytynyt tälle headille" in paatos.perustelu
+    assert "korjauskierrokset on pysäytetty tälle headille" in paatos.perustelu
     assert paatos_sanakirjaksi(tila, paatos)["kierrokset_pysaytetty"] is True
     liian_iso = paata(syote(evidence=evidence(LIIAN_ISO, "YLI"), labelit=AGENTTI, edellinen=pysaytetty))
     assert liian_iso.toimenpide == CTO and "jumissa" in liian_iso.labelit and liian_iso.kaynnista is False

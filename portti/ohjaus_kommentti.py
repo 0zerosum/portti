@@ -36,8 +36,9 @@ OTSIKOT = {
 def konedata(paatos: dict[str, Any]) -> dict[str, Any]:
     """Toteutuksen idempotenssiin tarvittava tiivistelmä: sama head ja sama päätös ei käynnistä kierrosta uudelleen.
 
-    Merkintä `kierrokset_pysaytetty` on mukana vain, kun kortti-ajo on keskeytynyt tälle headille, ja
-    `kaynnistys_kesken` vain kommentissa, joka kirjoitetaan ennen kortti-ajon käynnistystä.
+    Merkintä `kierrokset_pysaytetty` on mukana, kun päätös pysäyttää korjauskierrokset tälle headille (kortti-ajo
+    keskeytyi, tai päätös vaihtui muuksi käynnistetyn kierroksen jälkeen), ja `kaynnistys_kesken` vain
+    kommentissa, joka kirjoitetaan ennen kortti-ajon käynnistystä.
     """
     tiivistelma = {
         "head_sha": paatos["head_sha"],

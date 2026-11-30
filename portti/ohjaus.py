@@ -126,7 +126,7 @@ class OhjausSyote:
         if edellinen.get("head_sha") != self.pr_head_sha:
             return None
         if edellinen.get(KIERROKSET_PYSAYTETTY) is True:
-            return "kortti-ajo on jo keskeytynyt tälle headille, uutta korjauskierrosta ei käynnistetä"
+            return "korjauskierrokset on pysäytetty tälle headille, uutta korjauskierrosta ei käynnistetä"
         if edellinen.get(KAYNNISTYS_KESKEN) is True:
             return "edellisen korjauskierroksen käynnistys jäi kesken tälle headille, uutta ajoa ei käynnistetä"
         return None
