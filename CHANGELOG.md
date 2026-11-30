@@ -93,6 +93,10 @@
   - Ohjaus: agentin PR, jonka verdict on PUUTE (luonnos tai ristiriita), menee CTO:lle käynnistämättä
     korjauskierrosta. Agentilla ei ole mergeä, rebasea eikä luonnostilan poistoa, joten maksullinen ajo ei
     voinut korjata puutetta. Korjauskierros käynnistyy kaatuneista testeistä ja LIIAN-ISO-verdictistä.
+  - Ohjaus: kun tälle headille on jo käynnistetty kierros (tai käynnistys jäi kesken tai edellistä päätöstä ei
+    voitu lukea) ja päätös vaihtuu muuksi, kierrokset pysäytetään tälle headille (`kierrokset_pysaytetty`).
+    Aiemmin portin tai testien uusinta saattoi vaihtaa päätöksen välillä, jolloin tieto kierroksesta katosi
+    ohjauskommentista ja sama head sai toisen maksullisen ajon.
   - Kortti-ajon jälkitarkistus vertaa käytettyjä malleja ajolle valittuun malliin ja tarkistajan malliin
     (`ajon_yhteenveto.py --tarkistajan-malli`), ei koko sallittujen listaan: Opukselle valittu ajo, joka käytti
     Fablea, kaatuu. Jos valittu malli tai tarkistajan malli ei ole sallittu tunniste, tarkistus kaatuu.

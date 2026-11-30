@@ -4,7 +4,8 @@ Deterministinen ja ilman kielimallia. Fail-closed: puuttuva tai ristiriitainen t
 Päätöstaulun rivit a–e ovat README:n Ohjaus-osiossa; jokaisella rivillä on testi (tests/test_ohjaus.py).
 Korjauskierrosten määrä luetaan PR:n labeleista `korjauskierros-<n>`, jotka ovat pysyvä laskuri eikä
 niitä koskaan poisteta. Agentin PR tunnistetaan labelista `agentti`. Edellinen päätös (ohjauskommentin
-konedata) kertoo, onko tälle headille jo käynnistetty kierros: sama tila ei käynnistä toista. Jos konedataa
+konedata) kertoo, onko tälle headille jo käynnistetty kierros: sama tila ei käynnistä toista, ja jos päätös
+vaihtuu välillä muuksi (esimerkiksi PUUTE tai uusittu testiajo), kierrokset pysäytetään tälle headille. Jos konedataa
 ei voitu lukea, korjauskierrosta ei käynnistetä vaan PR menee CTO:lle. Jos kortti-ajo on keskeytynyt tälle
 headille ja PR on viety CTO:lle (`kierrokset_pysaytetty`), tai edellisen kierroksen käynnistys jäi kesken eikä
 sen lopputulosta tiedetä (`kaynnistys_kesken`), uutta kierrosta ei käynnistetä ennen uutta headia.
@@ -105,10 +106,14 @@ class OhjausSyote:
         return bool((self.edellinen or {}).get(EDELLINEN_KELVOTON))
 
     @property
-    def kierrokset_pysaytetty(self) -> bool:
-        """Kortti-ajo on jo keskeytynyt tälle headille ja PR on viety CTO:lle: uutta kierrosta ei käynnistetä."""
-        edellinen = self.edellinen or {}
-        return edellinen.get("head_sha") == self.pr_head_sha and edellinen.get(KIERROKSET_PYSAYTETTY) is True
+    def kierros_kaytetty_headille(self) -> bool:
+        """Tälle headille on jo käynnistetty kierros, sen käynnistys jäi kesken tai kierrokset on pysäytetty.
+
+        Kun päätös on tämän jälkeen muu kuin sama korjauskierros, se merkitään pysäyttäväksi: muuten tieto
+        kierroksesta katoaisi ohjauskommentista ja sama head voisi saada toisen maksullisen ajon. Lukukelvoton
+        edellinen päätös lasketaan mukaan, koska käynnissä olevaa kierrosta ei voi sulkea pois.
+        """
+        return self.kaynnistetty_kierros is not None or self.pysaytyksen_syy is not None or self.edellinen_kelvoton
 
     @property
     def pysaytyksen_syy(self) -> str | None:
@@ -316,7 +321,7 @@ def paatos_sanakirjaksi(syote: OhjausSyote, paatos: Paatos) -> dict[str, Any]:
         "katselmoijan_rooli": paatos.katselmoijan_rooli,
         "kierros": paatos.kierros,
         "kaynnista_kortti_ajo": paatos.kaynnista,
-        KIERROKSET_PYSAYTETTY: paatos.pysaytetty or syote.kierrokset_pysaytetty,
+        KIERROKSET_PYSAYTETTY: paatos.pysaytetty or (not korjaus and syote.kierros_kaytetty_headille),
         "kortti": syote.kortti if korjaus else None,
         "alkuperainen_malli": syote.alkuperainen_malli if korjaus else None,
         "ohje": paatos.ohje,

@@ -19,6 +19,7 @@ from portti.ohjaus import (
     paatos_sanakirjaksi,
     paatos_tekstiksi,
 )
+from portti.ohjaus_kommentti import konedata
 
 HEAD = "abc123abc123"
 HAARA = "feature/kortti-x"
@@ -102,6 +103,41 @@ def test_rivi_c_puute_konflikti() -> None:
     assert "testit epäonnistuivat" in kaatuneilla_testeilla.perustelu and "konfliktissa" in kaatuneilla_testeilla.perustelu
     ihmisen = paata(syote(evidence=puute))
     assert ihmisen.toimenpide == KORJATTAVA and ihmisen.labelit == ("korjattava",) and ihmisen.katselmoijan_rooli is None
+
+
+def _ketju(tila: OhjausSyote) -> dict[str, Any]:
+    """Päätös ja siitä ohjauskommenttiin kirjoitettava konedata, jonka seuraava ohjaus lukee edellisenä päätöksenä."""
+    return konedata(paatos_sanakirjaksi(tila, paata(tila)))
+
+
+@pytest.mark.parametrize("valitila", [
+    {"evidence": evidence("PUUTE", puutteet=["PR on konfliktissa"]), "testit": "failure"},
+    {"evidence": evidence("PUUTE", puutteet=["PR on luonnos"])},
+    {"testit": "success"},
+    {"evidence": evidence("KOVA"), "testit": "failure"},
+])
+def test_valilla_vaihtunut_paatos_ei_anna_samalle_headille_toista_kierrosta(valitila: dict[str, Any]) -> None:
+    """Portin tai testien uusinta voi vaihtaa päätöksen samalla headilla: jo käynnistetty kierros ei saa unohtua."""
+    ensimmainen = _ketju(syote(testit="failure", labelit=AGENTTI))
+    assert ensimmainen["toimenpide"] == KORJAUSKIERROS and ensimmainen["kierros"] == 1
+    valissa = _ketju(syote(**{"labelit": YKSI_KIERROS, "edellinen": ensimmainen, **valitila}))
+    assert valissa["toimenpide"] != KORJAUSKIERROS and valissa["kierrokset_pysaytetty"] is True
+    jalkeen = paata(syote(testit="failure", labelit=YKSI_KIERROS, edellinen=valissa))
+    assert jalkeen.toimenpide == CTO and jalkeen.kaynnista is False and "jumissa" in jalkeen.labelit
+    uusi_head = paata(syote(testit="failure", labelit=YKSI_KIERROS, pr_head_sha="uusi", evidence=evidence(head="uusi"),
+                            edellinen=valissa))
+    assert uusi_head.toimenpide == KORJAUSKIERROS and uusi_head.kierros == 2 and uusi_head.kaynnista is True
+
+
+def test_kesken_jaanyt_kaynnistys_tai_lukukelvoton_paatos_ei_unohdu_kun_paatos_vaihtuu() -> None:
+    kesken = {**edellinen(), "kaynnistys_kesken": True}
+    for aiempi in (kesken, {"kelvoton": True}):
+        valissa = _ketju(syote(labelit=YKSI_KIERROS, edellinen=aiempi))
+        assert valissa["toimenpide"] == KATSELMOITAVAKSI and valissa["kierrokset_pysaytetty"] is True
+        jalkeen = paata(syote(testit="failure", labelit=YKSI_KIERROS, edellinen=valissa))
+        assert jalkeen.toimenpide == CTO and jalkeen.kaynnista is False
+    ilman_kierrosta = _ketju(syote(labelit=AGENTTI))
+    assert "kierrokset_pysaytetty" not in ilman_kierrosta, "pelkkä katselmoitavaksi ei pysäytä kierroksia"
 
 
 def test_rivi_c_ihmisen_pr_korjattava_ilman_katselmoijaa() -> None:

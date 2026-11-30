@@ -268,7 +268,10 @@ ole, oikeus puuttuu tai päätöksestä puuttuu tieto), `ohjaus-toteuta` vie PR:
 jonosta tai ei tuota uutta committia, kortti-ajon jälkitarkistus tekee saman komennolla
 `portti ohjaus-ajo-paattyi`. Kummassakin tapauksessa ohjauskommentin konedataan jää merkintä
 `kierrokset_pysaytetty`: sama head ei käynnistä uutta maksullista kierrosta, vaikka ohjaus ajetaan uudelleen
-(esimerkiksi testit ajetaan uudestaan). Uusi head aloittaa uuden arvion.
+(esimerkiksi testit ajetaan uudestaan). Sama merkintä kirjataan, kun päätös vaihtuu muuksi sen jälkeen, kun
+tälle headille on jo käynnistetty kierros, sen käynnistys jäi kesken tai edellistä päätöstä ei voitu lukea
+(esimerkiksi portin uusinta antaa välillä verdictin PUUTE tai testien uusinta menee läpi): tieto kierroksesta ei
+katoa, kun ohjauskommentti kirjoitetaan uudelleen. Uusi head aloittaa uuden arvion.
 
 Jokainen toimenpide, joka vie PR:n ihmiselle (CTO, katselmoitavaksi), asettaa labelin `katselmoitavaksi`.
 Korjauskierrokset luetaan labeleista `korjauskierros-<n>` (suurin n, vain ASCII-numerot); niitä ei koskaan
