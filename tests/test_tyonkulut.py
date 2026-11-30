@@ -176,6 +176,9 @@ def test_kortti_ajon_jalkeen_agentin_jobissa_ei_ole_tokeneita() -> None:
     assert set(kutsu["with"]) == set(jalki["on"]["workflow_call"]["inputs"]), "jokainen syöte välitetään"
     assert kutsu["with"]["ajon_tulos"] == "${{ needs.kortti-ajo.result }}"
     assert kutsu["with"]["vahti_sha"] == "${{ needs.kortti-ajo.outputs.vahti_sha }}"
+    for tuloste in ("malli", "nimi", "lahde", "sallitut", "tarkistajan_malli"):
+        assert data["jobs"]["kortti-ajo"]["outputs"][tuloste] == f"${{{{ steps.portti.outputs.{tuloste} }}}}", tuloste
+        assert kutsu["with"][tuloste] == f"${{{{ needs.kortti-ajo.outputs.{tuloste} }}}}", tuloste
     assert kutsu["permissions"] == jalki["jobs"]["jalkitarkistus"]["permissions"]
 
 
