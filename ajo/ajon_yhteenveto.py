@@ -2,8 +2,9 @@
 
 Erillinen komponentti, ei osa portti-pakettia: ajetaan `python -I` kuluttajan ajossa. Vain vakiokirjasto.
 Kirjoittaa yhteenvedon työnkulun yhteenvetoon ja lisää rivin PR:n kuvauksen merkittyyn lohkoon. Palauttaa 1,
-jos ajo käytti mallia, joka ei ole sallittujen tunnisteiden joukossa, tai jos käytettyjä malleja ei voitu
-todentaa (suoritustiedosto, tulosviesti tai mallikohtainen käyttö puuttuu). Tarkistus havaitsee, ei estä.
+jos ajo käytti muuta mallia kuin ajolle valittua mallia tai tarkistajan mallia, jos jompikumpi niistä ei ole
+sallittu tunniste, tai jos käytettyjä malleja ei voitu todentaa (suoritustiedosto, tulosviesti tai
+mallikohtainen käyttö puuttuu). Tarkistus havaitsee, ei estä.
 """
 
 from __future__ import annotations
@@ -59,12 +60,22 @@ def luvattomat_mallit(mallit: list[str], sallitut: list[str]) -> list[str]:
     return [malli for malli in mallit if not on_sallittu(malli, sallitut)]
 
 
-def mallivirheet(mallit: list[str], sallitut: list[str]) -> list[str]:
-    """Syyt, joiden takia ajo merkitään epäonnistuneeksi: malleja ei voitu todentaa, tai jokin niistä on luvaton."""
+def mallivirheet(mallit: list[str], ajon_mallit: tuple[str, str], sallitut: list[str]) -> list[str]:
+    """Syyt, joiden takia ajo merkitään epäonnistuneeksi.
+
+    `ajon_mallit` on ajolle valittu malli ja tarkistajan malli. Käytettyjä malleja verrataan niihin, ei koko
+    sallittujen listaan: Opukselle valittu ajo ei saa käyttää Fablea, vaikka Fable on sallittu toisessa ajossa.
+    Jos jompikumpi ajon malleista ei ole sallittu tunniste (myös tyhjä), vertailukohtaa ei ole ja tarkistus kaatuu.
+    """
+    tuntemattomat = [tunniste or "(tyhjä)" for tunniste in ajon_mallit if tunniste not in sallitut]
+    if tuntemattomat:
+        return [f"Ajolle valittu malli tai tarkistajan malli ei ole sallittu tunniste: {', '.join(tuntemattomat)}"]
     if not mallit:
         return ["Käytettyjä malleja ei voitu todentaa: suoritustiedosto tai sen mallikohtainen käyttö puuttuu"]
-    luvattomat = luvattomat_mallit(mallit, sallitut)
-    return [f"Ajo käytti mallia, joka ei ole sallittu: {', '.join(luvattomat)}"] if luvattomat else []
+    luvattomat = luvattomat_mallit(mallit, list(ajon_mallit))
+    if not luvattomat:
+        return []
+    return [f"Ajo käytti mallia, joka ei ole ajolle valittu malli eikä tarkistajan malli: {', '.join(luvattomat)}"]
 
 
 def _summa(lahteet: list[dict[str, Any]], avaimet: tuple[str, ...]) -> int | None:
@@ -122,6 +133,7 @@ def _jasennin() -> argparse.ArgumentParser:
     jasennin.add_argument("--ajo", required=True, help="esimerkiksi 'uusi kortti' tai 'korjauskierros PR 7'")
     jasennin.add_argument("--malli", required=True, help="portti malli -askeleen valitsema mallitunniste")
     jasennin.add_argument("--lahde", required=True, help="mallin lähde: oletus, kortti, käsin tai alkuperäinen ajo")
+    jasennin.add_argument("--tarkistajan-malli", required=True, help="tarkistajan ja muiden aliagenttien mallitunniste")
     jasennin.add_argument("--sallitut", required=True, help="sallitut mallitunnisteet pilkuilla eroteltuna")
     jasennin.add_argument("--yhteenveto", type=Path, required=True, help="tiedosto, jonka loppuun yhteenveto lisätään")
     jasennin.add_argument("--kuvaus", type=Path, default=None, help="PR:n nykyinen kuvaus tiedostona")
@@ -134,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
     tulos, huomautus = lue_tulos(argumentit.suoritus)
     rivi = taulukon_rivi(argumentit, tulos)
     sallitut = [tunniste.strip() for tunniste in argumentit.sallitut.split(",") if tunniste.strip()]
-    virheet = mallivirheet(kaytetyt_mallit(tulos), sallitut)
+    virheet = mallivirheet(kaytetyt_mallit(tulos), (argumentit.malli, argumentit.tarkistajan_malli), sallitut)
     osat = ["## Kortti-ajo", "", *TAULUKON_OTSIKKO[2:], rivi, ""]
     osat += [f"Huomautus: {huomautus}.", ""] if huomautus else []
     for virhe in virheet:

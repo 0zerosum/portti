@@ -149,7 +149,7 @@ def test_kortti_ajo_on_workflow_call_budjetilla_ja_kahdella_jobilla() -> None:
     assert job["concurrency"]["group"] == "kortti-ajo-${{ github.repository }}"
     assert job["timeout-minutes"] == "${{ inputs.aikakatkaisu_min }}"
     assert job["env"]["HAARA"] == "feature/${{ inputs.kortti }}"
-    assert set(job["outputs"]) == {"malli", "nimi", "lahde", "sallitut", "vahti_sha", "agentti", "lopputulos"}
+    assert set(job["outputs"]) == {"malli", "nimi", "lahde", "sallitut", "tarkistajan_malli", "vahti_sha", "agentti", "lopputulos"}
     assert job["steps"][0]["name"].startswith("Tarkista syötteet ja budjetti")
     teksti = (TYONKULUT / "kortti-ajo.yml").read_text(encoding="utf-8")
     assert "# v1.0.268" in teksti and "PORTTI_AJO_BUDJETTI_USD puuttuu" in teksti
@@ -197,6 +197,8 @@ def test_jalkitarkistus_lukee_tilan_apista_ja_vie_tuloksettoman_kierroksen_ctoll
     yhteenveto = askel(jalki, "Ajon yhteenveto")
     assert yhteenveto["if"] == "always() && inputs.agentti != '' && inputs.agentti != 'skipped'"
     assert "portti-moottori/ajo/ajon_yhteenveto.py" in yhteenveto["run"] and '--sallitut "$SALLITUT"' in yhteenveto["run"]
+    assert '--tarkistajan-malli "$TARKISTAJAN_MALLI"' in yhteenveto["run"], "käytetyt mallit verrataan ajon omiin malleihin"
+    assert yhteenveto["env"]["TARKISTAJAN_MALLI"] == "${{ inputs.tarkistajan_malli }}"
     assert yhteenveto["run"].rstrip().endswith('exit "$tulos"'), "luvaton tai todentamaton malli kaataa ajon näkyvästi"
     assert askel(jalki, "Main-vahti")["env"]["SHA_ENNEN"] == "${{ inputs.vahti_sha }}"
     paattyi = askel(jalki, "Korjauskierros päättyi")

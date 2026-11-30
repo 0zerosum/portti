@@ -8,7 +8,8 @@ from typing import Any
 
 SKRIPTI = Path(__file__).resolve().parent.parent / "ajo" / "ajon_yhteenveto.py"
 OPUS = "claude-opus-5-5"
-SALLITUT = "claude-fable-5-1,claude-opus-5-5"
+FABLE = "claude-fable-5-1"
+SALLITUT = f"{FABLE},{OPUS}"
 OPUKSEN_KAYTTO = {"inputTokens": 1000, "outputTokens": 300, "cacheReadInputTokens": 400, "cacheCreationInputTokens": 100,
                   "costUSD": 3.21, "contextWindow": 1000000, "maxOutputTokens": 128000}
 
@@ -23,10 +24,13 @@ def suoritustiedosto(tmp_path: Path, mallien_kaytto: dict[str, Any] | None = Non
     return polku
 
 
-def aja(tmp_path: Path, suoritus: Path, kuvaus: str | None = None, ajo: str = "uusi kortti") -> tuple[int, str, str, str | None]:
+def aja(
+    tmp_path: Path, suoritus: Path, kuvaus: str | None = None, ajo: str = "uusi kortti", malli: str = OPUS
+) -> tuple[int, str, str, str | None]:
     yhteenveto, ulos = tmp_path / "yhteenveto.md", tmp_path / "kuvaus-jalkeen.md"
     komento = [sys.executable, "-I", str(SKRIPTI), "--suoritus", str(suoritus), "--kortti", "kortti-x", "--ajo", ajo,
-               "--malli", OPUS, "--lahde", "oletus", "--sallitut", SALLITUT, "--yhteenveto", str(yhteenveto)]
+               "--malli", malli, "--lahde", "oletus", "--sallitut", SALLITUT, "--tarkistajan-malli", OPUS,
+               "--yhteenveto", str(yhteenveto)]
     if kuvaus is not None:
         ennen = tmp_path / "kuvaus-ennen.md"
         ennen.write_text(kuvaus, encoding="utf-8")
@@ -62,14 +66,33 @@ def test_korjauskierros_lisaa_rivin_samaan_lohkoon(tmp_path: Path) -> None:
 def test_luvaton_malli_kaataa_mutta_kuvaus_paivittyy(tmp_path: Path) -> None:
     kaytto = {OPUS: OPUKSEN_KAYTTO, "claude-haiku-5-5": {"inputTokens": 10, "outputTokens": 5}}
     koodi, virhe, yhteenveto, kuvaus = aja(tmp_path, suoritustiedosto(tmp_path, kaytto), "Kuvaus.\n")
-    assert koodi == 1 and "::error::" in virhe and "claude-haiku-5-5" in virhe and OPUS not in virhe.split("sallittu:")[1]
-    assert "Ajo käytti mallia, joka ei ole sallittu: claude-haiku-5-5." in yhteenveto
+    assert koodi == 1 and "::error::" in virhe and "claude-haiku-5-5" in virhe and OPUS not in virhe.split("malli:")[1]
+    assert "Ajo käytti mallia, joka ei ole ajolle valittu malli eikä tarkistajan malli: claude-haiku-5-5." in yhteenveto
     assert kuvaus is not None and f"claude-haiku-5-5, {OPUS} |" in kuvaus
+
+
+def test_opukselle_valittu_ajo_ei_saa_kayttaa_fablea(tmp_path: Path) -> None:
+    """Fable on sallittu tunniste, mutta vain ajossa, jolle se on valittu: tarkistus vertaa ajon omaan malliin."""
+    fable_mukana = {OPUS: OPUKSEN_KAYTTO, FABLE: {"inputTokens": 10, "outputTokens": 5}}
+    for kaytto in (fable_mukana, {FABLE: OPUKSEN_KAYTTO}):
+        koodi, virhe, yhteenveto, _ = aja(tmp_path, suoritustiedosto(tmp_path, kaytto))
+        assert koodi == 1 and f"tarkistajan malli: {FABLE}" in virhe
+        assert f"ei ole ajolle valittu malli eikä tarkistajan malli: {FABLE}." in yhteenveto
+    assert aja(tmp_path, suoritustiedosto(tmp_path, fable_mukana), malli=FABLE)[0] == 0, "Fable-ajo ja Opus-tarkistaja"
+    assert aja(tmp_path, suoritustiedosto(tmp_path, {OPUS: OPUKSEN_KAYTTO}), malli=FABLE)[0] == 0
+
+
+def test_valittu_malli_joka_ei_ole_sallittu_tunniste_ei_kelpaa(tmp_path: Path) -> None:
+    """Ilman sallittua valittua mallia vertailukohtaa ei ole: tarkistus kaatuu, vaikka ajo olisi käyttänyt Opusta."""
+    koodi, virhe, _, _ = aja(tmp_path, suoritustiedosto(tmp_path, {"claude-haiku-5-5": OPUKSEN_KAYTTO}), malli="claude-haiku-5-5")
+    assert koodi == 1 and "ei ole sallittu tunniste: claude-haiku-5-5" in virhe
+    koodi, virhe, _, _ = aja(tmp_path, suoritustiedosto(tmp_path, {OPUS: OPUKSEN_KAYTTO}), malli="")
+    assert koodi == 1 and "ei ole sallittu tunniste: (tyhjä)" in virhe
 
 
 def test_versiopaate_sallitun_tunnisteen_perassa_kelpaa(tmp_path: Path) -> None:
     kaytto = {"claude-opus-5-5-20260601": OPUKSEN_KAYTTO, "claude-fable-5-1[1m]": {"inputTokens": 1, "outputTokens": 1}}
-    koodi, virhe, _, _ = aja(tmp_path, suoritustiedosto(tmp_path, kaytto))
+    koodi, virhe, _, _ = aja(tmp_path, suoritustiedosto(tmp_path, kaytto), malli=FABLE)
     assert koodi == 0 and virhe == ""
     assert aja(tmp_path, suoritustiedosto(tmp_path, {"claude-opus-5-5-20260601[1m]": OPUKSEN_KAYTTO}))[0] == 0
     for muu in ("claude-opus-5", "claude-opus-5-5-x", "claude-opus-5-50", "claude-opus-5-5-2026", "claude-opus-5-5[2m]"):

@@ -95,6 +95,7 @@ jobs:
       nimi: ${{ steps.portti.outputs.nimi }}
       lahde: ${{ steps.portti.outputs.lahde }}
       sallitut: ${{ steps.portti.outputs.sallitut }}
+      tarkistajan_malli: ${{ steps.portti.outputs.tarkistajan_malli }}
       vahti_sha: ${{ steps.vahti.outputs.sha }}
       agentti: ${{ steps.agentti.outcome }}
       lopputulos: ${{ steps.agentti.outputs.conclusion }}
@@ -362,4 +363,5 @@ jobs:
       nimi: ${{ needs.kortti-ajo.outputs.nimi }}
       lahde: ${{ needs.kortti-ajo.outputs.lahde }}
       sallitut: ${{ needs.kortti-ajo.outputs.sallitut }}
+      tarkistajan_malli: ${{ needs.kortti-ajo.outputs.tarkistajan_malli }}
       vahti_sha: ${{ needs.kortti-ajo.outputs.vahti_sha }}

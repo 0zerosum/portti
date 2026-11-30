@@ -52,6 +52,10 @@ on:
         description: Sallitut mallitunnisteet pilkuilla eroteltuna.
         type: string
         default: ""
+      tarkistajan_malli:
+        description: Tarkistajan ja muiden aliagenttien mallitunniste (portti malli -askeleesta).
+        type: string
+        default: ""
       vahti_sha:
         description: Oletushaaran sha ennen agenttia (main-vahti).
         type: string
@@ -172,6 +176,7 @@ jobs:
           MALLI: ${{ inputs.malli }}
           LAHDE: ${{ inputs.lahde }}
           SALLITUT: ${{ inputs.sallitut }}
+          TARKISTAJAN_MALLI: ${{ inputs.tarkistajan_malli }}
           PR: ${{ steps.pr.outputs.pr }}
           OMA: ${{ steps.pr.outputs.oma }}
         run: |
@@ -194,10 +199,12 @@ jobs:
             gh api "repos/$REPO/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/kuvaus-ennen.md"
             liput+=(--kuvaus "$RUNNER_TEMP/kuvaus-ennen.md" --kuvaus-ulos "$RUNNER_TEMP/kuvaus-jalkeen.md")
           fi
-          # Skripti palauttaa 1, jos ajo käytti luvatonta mallia tai malleja ei voitu todentaa: kuvaus päivitetään silti.
+          # Skripti palauttaa 1, jos ajo käytti muuta kuin ajolle valittua mallia tai tarkistajan mallia tai jos malleja
+          # ei voitu todentaa: kuvaus päivitetään silti.
           tulos=0
           python -I portti-moottori/ajo/ajon_yhteenveto.py --suoritus "$suoritus" \
             --kortti "$KORTTI" --ajo "$ajo" --malli "$MALLI" --lahde "$LAHDE" --sallitut "$SALLITUT" \
+            --tarkistajan-malli "$TARKISTAJAN_MALLI" \
             --yhteenveto "$GITHUB_STEP_SUMMARY" ${liput[@]+"${liput[@]}"} || tulos=$?
           if [ -f "$RUNNER_TEMP/kuvaus-jalkeen.md" ]; then
             gh api -X PATCH "repos/$REPO/pulls/$PR" -F "body=@$RUNNER_TEMP/kuvaus-jalkeen.md" > /dev/null
