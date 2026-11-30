@@ -55,7 +55,7 @@ Korjauskierros PR:lle #{{korjaa_pr}} (haara `{{haara}}`, kortti `kortit/{{kortti
    `gh run view <ajon id> --log-failed` kaatuneet askeleet. Jos lokia ei saa, aja komennot itse (kohta 5) ja lue tulos.
 3. Jatka samassa haarassa: `git fetch origin {{haara}}` ja `git switch {{haara}}`. Älä luo uutta haaraa äläkä
    uutta PR:ää.
-4. Korjaa vain se, mitä kommentit ja lokit osoittavat: kaatuneet testit, portin puutteet ja ohjauksen ohje. Jos
+4. Korjaa vain se, mitä kommentit ja lokit osoittavat: kaatuneet testit ja ohjauksen ohje. Jos
    ohje on pienentää muutos kortin rajaukseen, poista rajauksen ulkopuoliset muutokset (`git rm`, `git restore`).
    Älä laajenna muutosta.
 5. Aja nämä komennot tässä järjestyksessä (asennus ensin, jos listassa on asennuskomento):

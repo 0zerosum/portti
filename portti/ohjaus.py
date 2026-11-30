@@ -240,16 +240,28 @@ def _korjauskierros_tai_cto(syote: OhjausSyote, raja: int, cto_label: str, perus
     return Paatos(KORJAUSKIERROS, labelit, None, perustelu, kierros, ohje, kaynnista=True)
 
 
+def _puutteen_perustelu(evidence: dict[str, Any]) -> str:
+    puutteet = [str(puute) for puute in evidence.get("luokitus", {}).get("puutteet", [])]
+    return "portti: PUUTE (" + ("; ".join(puutteet) or "edellytykset eivät täyty") + ")"
+
+
 def _rivi_c(syote: OhjausSyote, evidence: dict[str, Any]) -> Paatos:
-    """Testit failure tai PUUTE: agentille korjauskierros (enintään 2), ihmiselle korjattava ilman katselmoijaa."""
+    """Testit failure tai PUUTE: ihmiselle korjattava ilman katselmoijaa, agentille korjauskierros tai CTO.
+
+    Agentti saa korjauskierroksen (enintään 2) vain kaatuneista testeistä. PUUTE (luonnos, ristiriita) ei ole
+    agentin korjattavissa: sillä ei ole mergeä, rebasea eikä luonnostilan poistoa. Agentin PR, jonka verdict on
+    PUUTE, menee siksi CTO:lle käynnistämättä maksullista ajoa, vaikka testitkin olisivat kaatuneet.
+    """
+    puute = str(evidence.get("verdict")) == PUUTE
     if syote.testit == TESTIT_FAILURE:
-        perustelu = "testit epäonnistuivat"
+        perustelu = "testit epäonnistuivat" + ("; " + _puutteen_perustelu(evidence) if puute and syote.agentti else "")
     else:
-        puutteet = [str(puute) for puute in evidence.get("luokitus", {}).get("puutteet", [])]
-        perustelu = "portti: PUUTE (" + ("; ".join(puutteet) or "edellytykset eivät täyty") + ")"
+        perustelu = _puutteen_perustelu(evidence)
     if not syote.agentti:
         return Paatos(KORJATTAVA, (LABEL_KORJATTAVA,), None, perustelu)
-    ohje = "korjaa kaatuneet testit ja portin kommentin puutteet; älä laajenna muutosta"
+    if puute:
+        return _cto(LABEL_JUMISSA, f"{perustelu}; agentti ei voi korjata puutetta, korjauskierrosta ei käynnistetä")
+    ohje = "korjaa kaatuneet testit; älä laajenna muutosta"
     return _korjauskierros_tai_cto(syote, KIERROKSIA_TESTEISTA, LABEL_JUMISSA, perustelu, ohje)
 
 

@@ -94,7 +94,12 @@ def test_rivi_c_agentin_testit_failure_korjauskierrokset_ja_jumissa() -> None:
 def test_rivi_c_puute_konflikti() -> None:
     puute = evidence("PUUTE", "T1a", puutteet=["PR on konfliktissa"])
     agentin = paata(syote(evidence=puute, labelit=AGENTTI))
-    assert agentin.toimenpide == KORJAUSKIERROS and "konfliktissa" in agentin.perustelu
+    assert agentin.toimenpide == CTO and set(agentin.labelit) == {"katselmoitavaksi", "jumissa"}
+    assert agentin.katselmoijan_rooli == "cto" and agentin.kaynnista is False and agentin.kierros is None
+    assert "konfliktissa" in agentin.perustelu and "korjauskierrosta ei käynnistetä" in agentin.perustelu
+    kaatuneilla_testeilla = paata(syote(evidence=puute, testit="failure", labelit=AGENTTI))
+    assert kaatuneilla_testeilla.toimenpide == CTO and kaatuneilla_testeilla.kaynnista is False
+    assert "testit epäonnistuivat" in kaatuneilla_testeilla.perustelu and "konfliktissa" in kaatuneilla_testeilla.perustelu
     ihmisen = paata(syote(evidence=puute))
     assert ihmisen.toimenpide == KORJATTAVA and ihmisen.labelit == ("korjattava",) and ihmisen.katselmoijan_rooli is None
 
