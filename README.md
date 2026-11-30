@@ -248,7 +248,8 @@ forkkitieto ja edellinen ohjauspäätös (head, toimenpide, kierros). Rivit tark
 | a | evidence puuttuu tai ei kelpaa (myös väärä rakenne); testien tila puuttuu; `evidence.head_sha` ≠ PR:n head; PR:n tiedostolista on vajaa; PR muuttaa polkuja `.github/**` tai `.portti/**` | CTO | `katselmoitavaksi`, `kova` | cto |
 | b | verdict KOVA | CTO | `katselmoitavaksi`, `kova` | cto |
 | c | testit failure tai verdict PUUTE (luonnos, konflikti): ihmisen PR | korjattava (kommentti tekijälle) | `korjattava` | – |
-| c | sama, agentin PR, ja edellinen päätös käynnisti kierroksen n tälle samalle headille | korjauskierros n jatkuu, uutta ajoa ei käynnistetä | `korjauskierros-<n>` | – |
+| c | verdict PUUTE, agentin PR (myös kun testit kaatuivat): agentti ei voi poistaa luonnostilaa eikä ristiriitaa, joten korjauskierrosta ei käynnistetä | CTO | `katselmoitavaksi`, `jumissa` | cto |
+| c | testit failure (verdict ei PUUTE), agentin PR, ja edellinen päätös käynnisti kierroksen n tälle samalle headille | korjauskierros n jatkuu, uutta ajoa ei käynnistetä | `korjauskierros-<n>` | – |
 | c | sama, agentin PR, kierroksia < 2 ja käynnistyksen tiedot ovat koossa | uusi korjauskierros, kortti-ajo käynnistetään alkuperäisen ajon mallilla | `korjauskierros-<n>` | – |
 | c | sama, agentin PR muuten: forkista, kierroksia ≥ 2, käynnistyksen tieto puuttuu tai edellistä päätöstä ei voitu lukea | CTO | `katselmoitavaksi`, `jumissa` | cto |
 | d | verdict LIIAN-ISO: agentin PR, ja edellinen päätös käynnisti kierroksen n tälle samalle headille | korjauskierros n jatkuu, uutta ajoa ei käynnistetä | `korjauskierros-<n>` | – |
@@ -344,8 +345,11 @@ tunnisteet, joista kortti-ajo lukitsee aliagenttien mallin ja tarkistaa ajon jä
 Kortin tila- ja mallirivi luetaan kortin raakatekstistä, eikä Markdownin rakennetta tulkita:
 
 - Metarivit ovat kortin alkuosassa: otsikon jälkeen, ennen ensimmäistä väliotsikkoa, vaakaviivaa tai riviä, joka
-  voi avata koodilohkon, kaavan (`$$`), HTML-lohkon tai kommentin. Alkuosan rivi ei siis voi olla sellaisen
-  sisällä, eikä esimerkkinä, kommentoituna tai piilotettuna oleva rivi hyväksy korttia tai valitse mallia.
+  voi avata koodilohkon tai kaavan (`$$`) tai jossa on missä tahansa kohdassa HTML-tagin tai kommentin alku
+  (`<` ja kirjain, `/`, `!` tai `?`). Alkuosan rivi ei siis voi olla sellaisen sisällä, eikä esimerkkinä,
+  kommentoituna tai piilotettuna oleva rivi hyväksy korttia tai valitse mallia. Sääntö on karkea: myös
+  koodimerkeissä oleva `<slug>` tai kesken riviä alkava `<details>` päättää alkuosan. Kirjoita metarivit heti
+  otsikon alle, ennen johdantotekstiä.
 - Metarivi on ylätason luettelorivi `- Avain: arvo` (myös `*` käy, sisennystä enintään kolme välilyöntiä). Jos
   avain on alkuosassa muussa muodossa (korostettuna, numeroituna, muulla luettelomerkillä, tehtävälistan ruudulla
   tai syvemmälle sisennettynä) tai kahdesti, ajo ei käynnisty: kielletty arvo ei ohitu muotoilun takia.
@@ -362,8 +366,8 @@ markdown-it ei ole portin riippuvuus.
 
 Mitä mallin valinta ei estä: `portti malli` päättää, millä mallilla ajo käynnistetään, mutta ei valvo ajoa.
 Opus 5.5:n ja Fablen turvaluokitin voi siirtää ajon kesken vanhempaan Opus-malliin. Kortti-ajon jälkitarkistus
-lukee ajon käyttämät mallit ja kaataa ajon näkyvästi, jos jokin niistä ei ole sallittu tunniste tai jos käytettyjä
-malleja ei voida todentaa. Tieto tulee agentin runnerilta, joten tarkistus havaitsee siirtymät ja virheet, ei
+lukee ajon käyttämät mallit ja kaataa ajon näkyvästi, jos jokin niistä on muu kuin ajolle valittu malli tai
+tarkistajan malli (Opukselle valittu ajo ei saa käyttää Fablea) tai jos käytettyjä malleja ei voida todentaa. Tieto tulee agentin runnerilta, joten tarkistus havaitsee siirtymät ja virheet, ei
 tahallista väärennöstä.
 
 ## Kortti-ajo
@@ -414,8 +418,8 @@ kenenkään henkilökohtaisella tilillä.
    tyhjä tulos kaataa ajon) ja että PR on olemassa. Jos uuden kortin PR:ltä puuttuu label `agentti` tai
    `malli-<nimi>`, se lisätään ja ajo merkitään epäonnistuneeksi.
 8. Ajon yhteenveto kirjoitetaan työnkulun yhteenvetoon ja PR:n kuvauksen merkittyyn lohkoon: malli ja sen lähde,
-   kortti, kesto, kierrokset, tokenit, kulu ja ajon käyttämät mallit. Jos ajo käytti mallia, joka ei ole sallittu
-   tunniste, tai käytettyjä malleja ei voida todentaa, ajo kaatuu näkyvästi. Tarkistus havaitsee eikä estä.
+   kortti, kesto, kierrokset, tokenit, kulu ja ajon käyttämät mallit. Jos ajo käytti muuta mallia kuin ajolle
+   valittua mallia tai tarkistajan mallia, tai käytettyjä malleja ei voida todentaa, ajo kaatuu näkyvästi. Tarkistus havaitsee eikä estä.
 9. Main-vahti vertaa oletushaaran shaa ennen agenttia ja ajon jälkeen: jos se muuttui, ajo kaatuu näkyvästi ja
    jättää PR:ään kommentin CTO:lle (`PORTTI_KATSELMOIJA_CTO`). Vahti havaitsee eikä estä.
 10. Korjauskierroksen jälkeen jälkitarkistus kutsuu aina komentoa `portti ohjaus-ajo-paattyi`, joka lukee PR:n

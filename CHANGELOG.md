@@ -85,6 +85,17 @@
     satunnainen, eikä testikomennossa saa olla jokerimerkkiä `*`.
   - Ajon yhteenveto: mallitarkistus kaatuu, kun käytettyjä malleja ei voida todentaa, ja hyväksyy tunnisteen vain
     sellaisenaan tai päätteillä `-VVVVKKPP` ja `[1m]`.
+- Katselmoinnin korjaukset (30.11.2026, koko PR:n luku):
+  - Kortin alkuosa päättyy riviin, jossa on missä tahansa kohdassa HTML-tagin tai kommentin alku. Aiemmin vain
+    rivin alussa oleva HTML päätti alkuosan, joten kesken riviä alkava `<details>` saattoi piilottaa rivin
+    `- Tila: hyväksytty` tai `- Malli: fable` renderöidystä näkymästä, ja moottori luki sen silti. Myös
+    koodimerkeissä oleva `<slug>` päättää nyt alkuosan: metarivit kirjoitetaan heti otsikon alle.
+  - Ohjaus: agentin PR, jonka verdict on PUUTE (luonnos tai ristiriita), menee CTO:lle käynnistämättä
+    korjauskierrosta. Agentilla ei ole mergeä, rebasea eikä luonnostilan poistoa, joten maksullinen ajo ei
+    voinut korjata puutetta. Korjauskierros käynnistyy kaatuneista testeistä ja LIIAN-ISO-verdictistä.
+  - Kortti-ajon jälkitarkistus vertaa käytettyjä malleja ajolle valittuun malliin ja tarkistajan malliin
+    (`ajon_yhteenveto.py --tarkistajan-malli`), ei koko sallittujen listaan: Opukselle valittu ajo, joka käytti
+    Fablea, kaatuu. Jos valittu malli tai tarkistajan malli ei ole sallittu tunniste, tarkistus kaatuu.
 - Version 0.3.0 katselmoinnin korjaukset:
   - Polkumallit: polku verrataan kokonaan, ja rivinvaihto polussa on tavallinen merkki. Aiemmin `**` ei kattanut
     polkua, jonka nimessä oli rivinvaihto, ja polun loppuun lisätty rivinvaihto kelpasi mallin loppuun.
