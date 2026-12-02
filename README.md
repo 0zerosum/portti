@@ -56,6 +56,9 @@ Ohjaus ja kortti-ajo lisäävät kaksi työnkulkua ja sääntölohkon; ne on kuv
      laajenna_paitsi: ["fixtures/henkilot.json"]
    ```
 
+   Invarianttitestin voi kirjoittaa myös mappingina, jossa on testin aiemmat polut; ks.
+   [Invarianttitestin siirto](#invarianttitestin-siirto).
+
 2. `.portti/tapaukset.yml` — repon omat regressiotapaukset.
    `portti tarkista-tapaukset .portti/tapaukset.yml` kaatuu poikkeamasta, myös tapauksesta, jonka
    commitia ei löydy. Action ajaa tiedoston itse, jos se on policyn lähteessä (syöte `tapaukset_polku`).
@@ -174,6 +177,46 @@ alussa `/` on sallittu ja ankkuroi mallin repon juureen.
 Tiedostonimi, joka ei ole UTF-8:aa, pysäyttää arvion: moottori ei voi lukea sellaisen tiedoston
 sisältöä gitistä, joten se ei arvaa. PR, jonka diffissä on tällainen nimi, jää ilman verdictiä ja
 check kaatuu.
+
+## Invarianttitestin siirto
+
+Invarianttitestin on oltava tarkasteltavassa commitissa policyn nimeämässä polussa. Regressiotapaukset
+ovat vanhoja commit-pareja, jotka arvioidaan nykyisellä policyllä, joten testin siirto uuteen kansioon
+kaataisi jokaisen siirtoa vanhemman tapauksen syyllä `puuttuu headista`. Siksi listan
+`invarianttitestit` alkio voi olla mapping, jossa on testin nykyinen polku ja aiemmat polut:
+
+```yaml
+invarianttitestit:
+  - tests/test_laskutus_invariantit.py            # ei siirretty: polku kuten ennen
+  - polku: tests/yksikko/varasto/test_kanta.py    # nykyinen polku
+    aiemmat:                                      # uusin ensin
+      - tests/varasto/test_kanta.py
+      - tests/test_kanta.py
+```
+
+- Invariantti täyttyy, kun testi on headissa nykyisessä tai jossakin aiemmassa polussaan. Jos mikään
+  poluista ei ole headissa, tulos on `puuttuu headista` kuten ennen.
+- Head ja base ratkaistaan kumpikin erikseen, joten testifunktioiden määrää verrataan myös siirron
+  yli: siirto-PR:ssä basen määrä luetaan vanhasta polusta ja headin uudesta. Siirron yhteydessä
+  pudonnut testi rikkoo invarianttiportin.
+- Headissa nykyinen polku voittaa aiemmat. Basessa vertailukohta on basessa olevista poluista se,
+  jossa on eniten testifunktioita: jos tiedosto on useammassa polussa, valinta voi vain kiristää
+  tulosta.
+- Aiempi polku lasketaan luokittelussa invarianttitestiksi: sen muutos on substantiivinen eikä
+  tavallisen testin muutos (T0), kuten ennen siirtoa.
+- Evidencessä ja kommentissa tuloksen `polku` on aina nykyinen polku. Syyteksti kertoo, jos testi
+  löytyi muualta (`headissa aiemmassa polussa …`, `basessa polussa …`).
+- Aiempi polku, joka on jonkin invarianttitestin nykyinen polku tai joka on listattu kahdesti, on
+  latausvirhe. Jos vanhaan polkuun luodaan myöhemmin uusi invarianttitesti, aiempi polku poistetaan
+  ja sitä tarvitsevat tapaukset uusitaan.
+- Polkujen kirjoitusasun säännöt koskevat myös aiempia polkuja. `laajenna_invarianttitestit`
+  hyväksyy molemmat muodot.
+
+Siirto tehdään kuluttajarepossa yhdessä PR:ssä: tiedosto siirretään, policyn `polku` vaihdetaan
+uuteen ja vanha polku lisätään listaan `aiemmat`. Aiemman polun saa poistaa, kun yksikään
+regressiotapaus ei enää viittaa commitiin, jossa testi on vanhalla nimellään. Aiempia polkuja ei
+lueta gitin historiasta: lista on policyssa näkyvä ja katselmoitava, ja sen muutos osuu
+kova-kategoriaan `portti_itse` kuten muukin policy.
 
 ## Muut komennot
 
