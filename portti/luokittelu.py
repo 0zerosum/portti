@@ -97,7 +97,7 @@ def _kielletyt_uudet(tiedostot: list[MuutettuTiedosto], mallit: tuple[str, ...])
 
 
 def on_testi(polku: str, policy: Policy) -> bool:
-    if polku in policy.invarianttitestit:
+    if polku in policy.invarianttipolut:
         return False
     return ensimmainen_osuma(polku, policy.testit) is not None
 
