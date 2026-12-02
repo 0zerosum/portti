@@ -1,5 +1,19 @@
 # Muutoshistoria
 
+## 0.5.0
+
+- Invarianttitestin aiemmat polut: policyn listan `invarianttitestit` alkio on polku kuten ennen tai mapping,
+  jossa on `polku` (nykyinen) ja `aiemmat` (lista, uusin ensin). Invariantti täyttyy, kun testi on headissa
+  nykyisessä tai aiemmassa polussaan, joten testin siirto uuteen kansioon ei enää kaada siirtoa vanhempia
+  regressiotapauksia syyllä `puuttuu headista`. Head ja base ratkaistaan erikseen, ja testifunktioiden määrää
+  verrataan myös siirron yli; basen vertailukohta on basessa olevista poluista se, jossa on eniten
+  testifunktioita. Aiempi polku lasketaan luokittelussa invarianttitestiksi, joten vanha commit-pari saa saman
+  tierin kuin ennen siirtoa. Syyteksti kertoo, jos testi löytyi muusta kuin nykyisestä polusta.
+- Policyn lataus: aiempi polku, joka on jonkin invarianttitestin nykyinen polku tai listattu kahdesti, on
+  latausvirhe. Polkujen kirjoitusasun tarkistus koskee myös aiempia polkuja.
+- Merkkijonomuotoinen `invarianttitestit` toimii muuttumattomana: tulokset ja syytekstit ovat samat kuin
+  versiossa 0.4.0. Evidencen muoto ei muutu.
+
 ## 0.4.0
 
 - Ohjaus: uusi moduuli `portti/ohjaus.py` ja komento `portti ohjaa`. Deterministinen päätöstaulu (rivit a–e, README)

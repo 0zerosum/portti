@@ -9,12 +9,12 @@ pinnatulla sha:lla.
 | Moduuli | Vastuu |
 |---|---|
 | `portti/polkumallit.py` | gitignore-tyyliset polkumallit → regex, osumat ja `paitsi`-poikkeukset |
-| `portti/policy_skeema.py` | tiukka skeema: tuntematon avain, väärä tyyppi, `portti_itse`-suoja |
+| `portti/policy_skeema.py` | tiukka skeema: tuntematon avain, väärä tyyppi, `portti_itse`-suoja, invarianttitestin alkion kaksi muotoa ja aiempien polkujen yksikäsitteisyys |
 | `portti/policy.py` | oletus- ja repopolicyn yhdistäminen (`laajenna_<avain>`), `Policy`-olio, päällekkäisyystarkistuksen kutsu |
 | `portti/paallekkaisyys.py` | allow vs kova/pehmea mallitasolla (literaali tai glob, joka sisältyy toiseen); ei_laskennassa saa leikata |
 | `portti/policy_lahde.py` | policyn ja tapausten luku headista tai basesta (`git show <base-sha>:polku`) tilan mukaan |
 | `portti/git_diff.py` | `git diff base...head` numstat ja name-status (renamet mukaan), tiedoston sisältö ja polun laji revisiosta |
-| `portti/invariantit.py` | testifunktioiden laskenta, invarianttitestien tarkistus |
+| `portti/invariantit.py` | testifunktioiden laskenta, invarianttitestien tarkistus nykyisestä tai aiemmasta polusta (`Invarianttitesti` policysta) |
 | `portti/luokittelu.py` | substantiiviset rivit ja tiedostot, alueet, deny-osumat, kielletyt uudet polut, tier |
 | `portti/verdict.py` | sääntö koodissa: PUUTE > KOVA > LIIAN-ISO > PEHMEÄ > VAPAA, portaat S0–S3 |
 | `portti/evidence.py` | evidence-JSON ilman nimiä tai sähköposteja |
@@ -37,8 +37,8 @@ pinnatulla sha:lla.
 Riippuvuussuunta: `cli` → (`cli_komennot`, `cli_ohjaus`, `cli_malli`) → (`arviointi`, `kommentti`, `shadow`,
 `shadow_muotoilu`, `tapaukset`, `policy_lahde`, `ohjaus_toteutus`) → (`policy`, `git_diff`, `invariantit`,
 `github_api`, `ohjaus_kommentti`, `ohjaus`) → (`paallekkaisyys`, `polkumallit`, `verdict`, `malli`) → `kortti`.
-`malli` ja `kortti` käyttävät vain vakiokirjastoa. Alemmat eivät tunne
-ylempiä. `ohjaus` käyttää verdictin ja tierin vakioita, mutta ei laske mitään diffistä: se lukee evidencen
+`invariantit` käyttää `policy`n tyyppiä `Invarianttitesti`. `malli` ja `kortti` käyttävät vain vakiokirjastoa.
+Alemmat eivät tunne ylempiä. `ohjaus` käyttää verdictin ja tierin vakioita, mutta ei laske mitään diffistä: se lukee evidencen
 sanakirjana, saa kaiken syötteenä ja on puhdas funktio.
 
 ## Ohjaus

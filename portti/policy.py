@@ -14,7 +14,9 @@ from portti.policy_skeema import (
     LAAJENNA,
     SKEEMA,
     PolicyVirhe,
+    invarianttitestin_polut,
     tarkista,
+    tarkista_aiemmat_polut,
     tarkista_pakolliset,
     tarkista_polkujen_muoto,
 )
@@ -40,6 +42,18 @@ class TierRaja:
 
 
 @dataclass(frozen=True)
+class Invarianttitesti:
+    """Testin nykyinen polku ja polut, joissa sama testi on aiemmin ollut (uusin ensin)."""
+
+    polku: str
+    aiemmat: tuple[str, ...] = ()
+
+    @property
+    def polut(self) -> tuple[str, ...]:
+        return (self.polku, *self.aiemmat)
+
+
+@dataclass(frozen=True)
 class Policy:
     kova: tuple[DenyKategoria, ...]
     pehmea: tuple[DenyKategoria, ...]
@@ -47,13 +61,18 @@ class Policy:
     allow: PolkuSaanto
     ei_laskennassa: PolkuSaanto
     testit: tuple[str, ...]
-    invarianttitestit: tuple[str, ...]
+    invarianttitestit: tuple[Invarianttitesti, ...]
     size_gate_max_rivit: int
     size_gate_max_tiedostot: int
     tiers: tuple[TierRaja, ...]
     alueprefiksit: tuple[str, ...]
     oletuksen_sha: str
     repon_sha: str | None
+
+    @property
+    def invarianttipolut(self) -> frozenset[str]:
+        """Invarianttitestien nykyiset ja aiemmat polut."""
+        return frozenset(polku for testi in self.invarianttitestit for polku in testi.polut)
 
 
 def lue_yaml(polku: Path) -> dict[str, Any]:
@@ -100,6 +119,10 @@ def _tierit(mapping: dict[str, Any]) -> tuple[TierRaja, ...]:
     )
 
 
+def _invarianttitestit(alkiot: list[Any]) -> tuple[Invarianttitesti, ...]:
+    return tuple(Invarianttitesti(*invarianttitestin_polut(alkio)) for alkio in alkiot)
+
+
 def _ei_laskennassa(yhdistetty: dict[str, Any]) -> PolkuSaanto:
     polut = list(yhdistetty["ei_laskennassa"]["polut"]) + list(yhdistetty["generoidut"])
     return PolkuSaanto.luo(polut, yhdistetty["ei_laskennassa"]["paitsi"])
@@ -125,6 +148,7 @@ def tarkista_paallekkaisyydet(policy: Policy) -> None:
 def rakenna_policy(yhdistetty: dict[str, Any], oletuksen_sha: str, repon_sha: str | None) -> Policy:
     tarkista_pakolliset(yhdistetty)
     tarkista_polkujen_muoto(yhdistetty)
+    tarkista_aiemmat_polut(yhdistetty)
     policy = Policy(
         kova=_kategoriat("kova", yhdistetty["deny"]["kova"]),
         pehmea=_kategoriat("pehmea", yhdistetty["deny"]["pehmea"]),
@@ -132,7 +156,7 @@ def rakenna_policy(yhdistetty: dict[str, Any], oletuksen_sha: str, repon_sha: st
         allow=PolkuSaanto.luo(yhdistetty["allow"]["polut"], yhdistetty["allow"]["paitsi"]),
         ei_laskennassa=_ei_laskennassa(yhdistetty),
         testit=tuple(yhdistetty["testit"]),
-        invarianttitestit=tuple(yhdistetty["invarianttitestit"]),
+        invarianttitestit=_invarianttitestit(yhdistetty["invarianttitestit"]),
         size_gate_max_rivit=yhdistetty["size_gate"]["max_rivit"],
         size_gate_max_tiedostot=yhdistetty["size_gate"]["max_tiedostot"],
         tiers=_tierit(yhdistetty["tiers"]),

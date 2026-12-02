@@ -3,6 +3,7 @@
 Skeema on puu: mapping -> {avain: alaskeema}, lista -> [alkiotyyppi],
 skalaari -> tyyppi. `KATEGORIAT` on vapaanimisten deny-kategorioiden mapping.
 Repon policyssa sallitaan lisäksi `laajenna_<avain>` jokaiselle lista-avaimelle.
+Listan `invarianttitestit` alkio on polku tai mapping, jossa on `polku` ja `aiemmat`.
 """
 
 from __future__ import annotations
@@ -22,7 +23,12 @@ class _Kategoriat:
     """Merkki: vapaanimisten deny-kategorioiden mapping."""
 
 
+class _Invarianttitesti:
+    """Merkki: invarianttitestin alkio, joko polku tai mapping `INVARIANTTITESTI`."""
+
+
 KATEGORIA = {"polut": [str], "perustelu": str}
+INVARIANTTITESTI = {"polku": str, "aiemmat": [str]}
 TIER = {"max_rivit": int, "max_tiedostot": int, "max_alueet": int}
 POLKUSAANTO = {"polut": [str], "paitsi": [str]}
 
@@ -38,7 +44,7 @@ SKEEMA: dict[str, Any] = {
     "size_gate": {"max_rivit": int, "max_tiedostot": int},
     "tiers": {"T1a": TIER, "T1b": TIER, "T1c": TIER},
     "alueen_maaritys": {"prefiksit": [str]},
-    "invarianttitestit": [str],
+    "invarianttitestit": [_Invarianttitesti],
 }
 
 
@@ -50,8 +56,27 @@ def _tarkista_lista(arvo: Any, alkiotyyppi: type, polku: str) -> None:
     if not isinstance(arvo, list):
         raise _virhe(polku, f"odotettiin listaa, saatiin {type(arvo).__name__}")
     for indeksi, alkio in enumerate(arvo):
-        if not isinstance(alkio, alkiotyyppi) or isinstance(alkio, bool):
+        if alkiotyyppi is _Invarianttitesti:
+            _tarkista_invarianttitesti(alkio, f"{polku}[{indeksi}]")
+        elif not isinstance(alkio, alkiotyyppi) or isinstance(alkio, bool):
             raise _virhe(f"{polku}[{indeksi}]", f"odotettiin {alkiotyyppi.__name__}")
+
+
+def _tarkista_invarianttitesti(alkio: Any, polku: str) -> None:
+    if isinstance(alkio, str):
+        return
+    if not isinstance(alkio, dict):
+        raise _virhe(polku, "odotettiin polkua tai mappingia, jossa on polku ja aiemmat")
+    tarkista(alkio, INVARIANTTITESTI, polku)
+    if "polku" not in alkio:
+        raise _virhe(polku, "avain polku puuttuu")
+
+
+def invarianttitestin_polut(alkio: Any) -> tuple[str, tuple[str, ...]]:
+    """Skeemalla tarkistetun alkion nykyinen polku ja aiemmat polut."""
+    if isinstance(alkio, str):
+        return alkio, ()
+    return alkio["polku"], tuple(alkio.get("aiemmat", []))
 
 
 def _tarkista_skalaari(arvo: Any, tyyppi: type, polku: str) -> None:
@@ -152,8 +177,34 @@ def tarkista_polkujen_muoto(yhdistetty: dict[str, Any]) -> None:
     ]
     virheet += [
         f"invarianttitestit: {polku!r}: {syy}"
-        for polku in yhdistetty["invarianttitestit"]
+        for alkio in yhdistetty["invarianttitestit"]
+        for polku in _kaikki_polut(alkio)
         if (syy := _polun_muotovirhe(polku)) is not None
     ]
     if virheet:
         raise PolicyVirhe("policy: polku tai malli ei voi osua mihinkään tiedostoon:\n  " + "\n  ".join(virheet))
+
+
+def _kaikki_polut(alkio: Any) -> tuple[str, ...]:
+    polku, aiemmat = invarianttitestin_polut(alkio)
+    return (polku, *aiemmat)
+
+
+def tarkista_aiemmat_polut(yhdistetty: dict[str, Any]) -> None:
+    """Aiempi polku kuuluu yhdelle invarianttitestille eikä ole minkään testin nykyinen polku.
+
+    Muuten sama tiedosto täyttäisi kaksi invarianttia tai basen vertailukohdaksi tulisi toisen testin tiedosto.
+    """
+    alkiot = [invarianttitestin_polut(alkio) for alkio in yhdistetty["invarianttitestit"]]
+    nykyiset = {polku for polku, _ in alkiot}
+    nahdyt: set[str] = set()
+    virheet: list[str] = []
+    for polku, aiemmat in alkiot:
+        for aiempi in aiemmat:
+            if aiempi in nykyiset:
+                virheet.append(f"{polku!r}: aiempi polku {aiempi!r} on invarianttitestin nykyinen polku")
+            elif aiempi in nahdyt:
+                virheet.append(f"{polku!r}: aiempi polku {aiempi!r} on listattu kahdesti")
+            nahdyt.add(aiempi)
+    if virheet:
+        raise PolicyVirhe("policy: invarianttitestit: aiemmat polut:\n  " + "\n  ".join(virheet))
